@@ -1,9 +1,9 @@
 import type { BarData } from '../services/api';
 
 export interface FindRandomDaySixthBarOptions {
-  /** Minimum number of bars required before and including the selected 6th bar (default: 6). */
+
   minHistoryBars?: number;
-  /** Preferred minimum number of future bars after the selected 6th bar (default: 50). */
+
   minFutureBars?: number;
 }
 
@@ -13,9 +13,6 @@ function getUtcDayIndex(timestampSec: number): number {
   return Math.floor(timestampSec / SECONDS_PER_DAY);
 }
 
-/**
- * Merges `before` and `after` bar arrays, deduplicating by `time` and sorting ascending.
- */
 export function mergeAndDedupeBars(beforeBars: BarData[], afterBars: BarData[]): BarData[] {
   if (beforeBars.length === 0 && afterBars.length === 0) return [];
   const byTime = new Map<number, BarData>();
@@ -30,18 +27,6 @@ export function mergeAndDedupeBars(beforeBars: BarData[], afterBars: BarData[]):
   return Array.from(byTime.values()).sort((a, b) => a.time - b.time);
 }
 
-/**
- * Finds the timestamp of the 6th bar (index `dayStartIdx + 5`) of a randomly chosen trading day
- * within `bars` for intraday timeframes (`expectedIntervalSec < 86400`).
- *
- * Day/session start detection:
- * - Priority 1 (Cross-day / session gap): Any bar where `bars[i].time - bars[i - 1].time > expectedIntervalSec * 1.5`
- *   is treated as bar #1 of the new trading day/session.
- * - Priority 2 (Continuous 24/7 markets with no gaps): If no gap exists in `bars`, UTC calendar day
- *   boundaries (`YYYY-MM-DD` change) are treated as bar #1 of the day.
- *
- * Returns `null` for daily+ timeframes (`expectedIntervalSec >= 86400`) or when no valid 6th bar exists.
- */
 export function findRandomDaySixthBar(
   bars: BarData[],
   expectedIntervalSec: number,

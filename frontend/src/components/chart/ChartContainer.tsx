@@ -118,7 +118,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
 
   const readyFiredRef = useRef(false);
 
-  // Notify parent once when chart instance and series are initialized
   useEffect(() => {
     if (chartInstance && candlestickSeries && volumeSeries && onChartReady && !readyFiredRef.current) {
       readyFiredRef.current = true;
@@ -195,7 +194,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     }
   }, [symbol]);
 
-  // Update data when bars change
   useEffect(() => {
     if (chartInstance && candlestickSeries && volumeSeries) {
       if (getBars && getBars() === bars) {
@@ -221,7 +219,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     }
   }, [bars, chartInstance, candlestickSeries, volumeSeries, setData, getBars, autoFitOnDataChange, resetPan, resetVerticalScale]);
 
-  // Crosshair event subscription for external listener and bottom vertical bar number badge
   useEffect(() => {
     if (!chartInstance) return;
 
@@ -229,7 +226,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     let pendingCrosshairParam: MouseEventParams | null = null;
 
     const applyCrosshairUpdate = (param: MouseEventParams) => {
-      // 处于移动端单指拖动 K 线状态时，绝不响应或更新十字星标尺，避免拖拽被劫持
+
       if (isDraggingRef.current && dragSourceRef.current === 'touch') {
         setCrosshairBar((prev) => (prev !== null ? null : prev));
         setCrosshairPrice((prev) => (prev !== null ? null : prev));
@@ -243,7 +240,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         return;
       }
 
-      // 1. Right Crosshair Price Badge (Horizontal Line)
       const y = param.point.y;
       const containerHeight = containerRef.current?.clientHeight || 400;
       const clampedY = Math.max(12, Math.min(containerHeight - 12, y));
@@ -263,7 +259,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         setCrosshairPrice((prev) => (prev !== null ? null : prev));
       }
 
-      // 2. Bottom Crosshair Bar Number Badge (Vertical Line)
       if (!param.time) {
         setCrosshairBar((prev) => (prev !== null ? null : prev));
         return;
@@ -295,7 +290,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
 
     const handleCrosshair = (param: MouseEventParams) => {
       if (crosshairRafId === null) {
-        // Leading-edge: provides instant zero-latency feedback on first movement/event
+
         applyCrosshairUpdate(param);
         crosshairRafId = requestAnimationFrame(() => {
           crosshairRafId = null;
@@ -305,7 +300,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
           }
         });
       } else {
-        // High-frequency movements within the frame window are throttled
+
         pendingCrosshairParam = param;
       }
     };
@@ -320,7 +315,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     };
   }, [chartInstance, getBarIndexAtTime, timeToCoordinate, coordinateToPrice, symbol]);
 
-  // Click event subscription
   useEffect(() => {
     if (!chartInstance || !onClick) return;
     chartInstance.subscribeClick(onClick);
@@ -329,7 +323,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     };
   }, [chartInstance, onClick]);
 
-  // Synchronize crosshair visibility with activeTool
   useEffect(() => {
     if (!chartInstance) return;
     const isCrosshair = !activeTool || activeTool === 'crosshair';
@@ -367,7 +360,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
   const dragSourceRef = useRef<'pointer' | 'touch' | null>(null);
   const isTouchDragStartedRef = useRef(false);
   const isPinchingRef = useRef(false);
-  /* 移动端双指缩放基准：锁定起始双指间距、逻辑可视范围和双指中心点，避免缩放抖动及触边漂移 */
+
   const pinchInitialDistanceRef = useRef<number>(0);
   const pinchInitialRangeRef = useRef<{ from: number; to: number } | null>(null);
   const pinchInitialMidXRef = useRef<number>(0);
@@ -507,7 +500,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     });
   }, [setVerticalScale]);
 
-  // Master unmount hook that explicitly checks and cancels all pending animation frames and window event listeners
   useEffect(() => {
     return () => {
       if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
@@ -544,8 +536,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     const handleWindowTouchMove = (e: TouchEvent) => {
       const touchCount = e.touches ? e.touches.length : 0;
 
-      // 1. Two or more fingers: Double-finger pinch zoom mode (horizontal viewport zoom anchored at midpoint).
-      // Firmly shut down and bypass all single-finger dragging and vertical stretch logic to prevent twitching/conflict.
       if (touchCount >= 2) {
         if (!isPinchingRef.current) {
           beginPinch(e.touches);
@@ -555,13 +545,10 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         return;
       }
 
-      // 2. Pinch lockout: decaying pinch gesture where 1 finger lingers on glass.
-      // Never resume dragging or calculate delta against stale pre-pinch positions.
       if (isPinchingRef.current) {
         return;
       }
 
-      // 3. Strictly single-finger drag
       if (!isDraggingRef.current || dragSourceRef.current !== 'touch' || touchCount !== 1) {
         return;
       }
@@ -570,7 +557,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
       const clientX = touch.clientX;
       const clientY = touch.clientY;
 
-      // 手指发生有效位移（>4px）判定为明确拖动 K 线画布，隐藏十字星并清除位置，绝不被十字虚线劫持
       if (touchStartPosRef.current) {
         const dx = clientX - touchStartPosRef.current.clientX;
         const dy = clientY - touchStartPosRef.current.clientY;
@@ -590,7 +576,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
       lastXRef.current = clientX;
       lastYRef.current = clientY;
 
-      // Guard against abnormal sensor jumps
       if (Math.hypot(deltaX, deltaY) > 150) {
         return;
       }
@@ -612,7 +597,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
       }
 
       if (remainingTouches === 0) {
-        // All fingers lifted: smoothly reset pinch mode and drag state
+
         isPinchingRef.current = false;
         pinchInitialDistanceRef.current = 0;
         pinchInitialRangeRef.current = null;
@@ -632,7 +617,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         setCrosshairPrice(null);
         rebasePanBaseline?.();
       } else if (remainingTouches === 1 && e.touches[0]) {
-        // One finger still on screen after pinch: maintain pinch lockout to prevent jump
+
         lastXRef.current = e.touches[0].clientX;
         lastYRef.current = e.touches[0].clientY;
       }
@@ -656,13 +641,13 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
   }, [schedulePan, endDrag, clearLongPressTimer, rebasePanBaseline, beginPinch, updatePinch, activeTool, chartInstance]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Mobile touches are exclusively handled by touch listeners to prevent multi-finger coordinate oscillation
+
     const pointerType = e.pointerType || (e.nativeEvent as any)?.pointerType;
     if (pointerType === 'touch') return;
 
     const button = typeof e.button === 'number' ? e.button : 0;
     if (button === 1) {
-      // 中键用于临时测距虚线（DrawingOverlay 接管），仅阻止浏览器默认的自动滚动圆圈图标，不触发画布拖拽平移
+
       e.preventDefault();
       return;
     }
@@ -691,16 +676,13 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     (e: React.TouchEvent<HTMLDivElement>) => {
       const touchCount = e.touches ? e.touches.length : 0;
 
-      // Two or more fingers: Double-finger pinch zoom mode
       if (touchCount >= 2) {
         beginPinch(e.touches);
         return;
       }
 
-      // Single finger touch
       if (touchCount === 1) {
-        // If decaying from pinch (e.g. user just released one finger from a pinch),
-        // do NOT start single finger pan until all fingers are lifted to avoid coordinate jumps
+
         if (isPinchingRef.current) {
           clearLongPressTimer();
           touchStartPosRef.current = null;
@@ -715,7 +697,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         const y = touch.clientY - rect.top;
         const touchedPrice = coordinateToPrice(y);
 
-        // Start drag for single finger touch if crosshair mode and not on interactive handle
         const target = e.target as HTMLElement;
         const isCrosshair = !activeTool || activeTool === 'crosshair';
         if (
@@ -738,7 +719,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
                 navigator.vibrate(50);
               }
             } catch {
-              // vibration not supported or allowed
             }
             onChartContextMenu({
               x,
@@ -909,7 +889,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     e.stopPropagation();
 
     const now = Date.now();
-    // Double tap detection (within 300ms)
+
     if (now - lastLeftTapTimeRef.current < 300) {
       resetPan();
       resetVerticalScale();
@@ -929,8 +909,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
 
     const currentY = e.touches[0].clientY;
     const deltaY = currentY - leftTouchStartYRef.current;
-    // Dragging UP (negative deltaY): stretch taller
-    // Dragging DOWN (positive deltaY): compress flatter
+
     const scaleFactor = Math.pow(1.008, -deltaY);
     const newScale = leftTouchInitialScaleRef.current * scaleFactor;
     scheduleVerticalScale(newScale);
@@ -974,8 +953,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
 
     const handleWindowMouseMove = (moveEvent: MouseEvent) => {
       const deltaY = moveEvent.clientY - startY;
-      // Dragging UP (negative deltaY): stretch taller
-      // Dragging DOWN (positive deltaY): compress flatter
+
       const scaleFactor = Math.pow(1.008, -deltaY);
       const newScale = initialScale * scaleFactor;
       scheduleVerticalScale(newScale);
@@ -1017,7 +995,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
-    // Desktop mouse wheel: smooth anchored viewport zoom within comfortable barSpacing bounds; never pans horizontally at limits
     const handleNativeWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('[data-testid="left-vertical-stretch-handle"]')) {
@@ -1029,7 +1006,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         if (e.deltaMode === 1) dy *= 16;
         else if (e.deltaMode === 2) dy *= 100;
         const initialScale = getVerticalScale ? getVerticalScale() : 1.0;
-        // Rolling UP (negative deltaY): stretch taller; rolling DOWN (positive deltaY): compress flatter
+
         const scaleFactor = Math.pow(1.002, -dy);
         const newScale = initialScale * scaleFactor;
         setVerticalScale?.(newScale);
@@ -1044,7 +1021,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         e.preventDefault();
       }
 
-      // Ignore pure horizontal trackpad swipes (unless ctrlKey trackpad pinch) so vertical zoom never fights horizontal gestures
       if (e.deltaY === 0 || (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5)) {
         return;
       }
@@ -1064,7 +1040,6 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
       zoomTimeScale(scaleFactor, anchorX, anchorY);
     };
 
-    // Capture-phase touch interception so Lightweight Charts canvas never treats 2-finger pinch or pinch-release as a horizontal drag
     const handleCaptureTouchStart = (e: TouchEvent) => {
       if (e.touches && e.touches.length >= 2) {
         beginPinch(e.touches);
@@ -1084,7 +1059,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         }
         e.stopPropagation();
       } else if (isPinchingRef.current) {
-        // Lingering 1 finger right after pinch: block canvas drag until all fingers lift
+
         if (e.cancelable) {
           e.preventDefault();
         }
@@ -1160,7 +1135,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
       } overflow-hidden ${className}`}
       data-testid="tv-chart-container"
     >
-      {/* Left Vertical Stretch Handle: Invisible 16px width strip on left edge for vertical price zooming */}
+      
       <div
         data-testid="left-vertical-stretch-handle"
         className="absolute left-0 top-0 w-[16px] h-full z-20 cursor-ns-resize opacity-0 bg-transparent select-none touch-none"
@@ -1173,7 +1148,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         onTouchCancel={handleLeftStretchTouchCancel}
       />
 
-      {/* Bottom Crosshair Bar Number Badge (Displayed right at the bottom of the crosshair vertical line) */}
+      
       {crosshairBar && (
         <div
           data-testid="crosshair-bar-badge"
@@ -1188,7 +1163,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
         </div>
       )}
 
-      {/* Right Crosshair Price Badge (Displayed right at the right edge of the crosshair horizontal line) */}
+      
       {crosshairPrice && (
         <div
           data-testid="crosshair-price-badge"

@@ -1,6 +1,4 @@
-/**
- * Canonical standard drawing types supported by the vector serializer and chart overlay
- */
+
 export type StandardDrawingType =
   | 'trendline'
   | 'ray'
@@ -10,9 +8,6 @@ export type StandardDrawingType =
   | 'text'
   | 'measure';
 
-/**
- * Legacy / toolbar alias types mapped to standard canonical types
- */
 export type DrawingTypeAlias =
   | 'horizontal-ray'
   | 'rectangle'

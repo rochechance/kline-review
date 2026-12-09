@@ -420,7 +420,6 @@ export function useChart(
         pricePerBarRef.current = lastPriceSpanRef.current / visibleCount;
       }
 
-      // Dragging down (deltaY > 0) moves content down, so visible mid price increases
       const deltaPrice = (span / chartHeight) * deltaY;
       verticalOffsetRef.current += deltaPrice;
       forceVerticalAutoscale();
@@ -699,7 +698,6 @@ export function useChart(
     const clientHeight = container.clientHeight || 500;
     const themeConfig = CHART_THEMES[themeRef.current];
 
-    // Create Lightweight Charts instance with configured theme
     const chart = createChart(container, {
       width: clientWidth,
       height: clientHeight,
@@ -743,7 +741,7 @@ export function useChart(
       leftPriceScale: {
         visible: false,
       },
-      /* 横轴缩放范围：由自定义滚轮/双指缩放精确限制在 [MIN_BAR_SPACING, MAX_BAR_SPACING]，防止触边时退化为左右漂移 */
+
       timeScale: {
         visible: false,
         minBarSpacing: MIN_BAR_SPACING,
@@ -753,7 +751,7 @@ export function useChart(
         rightOffset: 12,
         shiftVisibleRangeOnNewBar: false,
       },
-      /* 关闭 Lightweight Charts 原生无上限滚轮/双指缩放，交由 ChartContainer 的锚定边界缩放逻辑接管，确保缩放丝滑且到边界时不漂移 */
+
       handleScale: {
         mouseWheel: false,
         pinch: false,
@@ -771,7 +769,6 @@ export function useChart(
       },
     });
 
-    // Configure Candlestick series with theme colors and exact symbol price format
     const initialSymbol = symbolRef.current ?? options.symbol;
     const initialTick = getSymbolTickSize(initialSymbol);
     const initialDecimals = getSymbolDecimals(initialSymbol);
@@ -794,7 +791,6 @@ export function useChart(
       autoscaleInfoProvider: (original: any) => autoscaleInfoProvider(original),
     });
 
-    // Line series for switching between candlestick and line chart
     const lineSeries = chart.addLineSeries({
       color: '#2962ff',
       lineWidth: 2,
@@ -811,7 +807,6 @@ export function useChart(
       autoscaleInfoProvider: (original: any) => autoscaleInfoProvider(original),
     });
 
-    // EMA 20 line series (Visible on chart per user request, empty title so indicator name is not displayed in top left)
     const emaSeries = chart.addLineSeries({
       color: themeConfig.ema,
       lineWidth: 1,
@@ -823,7 +818,6 @@ export function useChart(
       autoscaleInfoProvider: () => null,
     });
 
-    // Volume histogram - hidden per user requirement
     const volumeSeries = chart.addHistogramSeries({
       priceScaleId: '',
       priceFormat: {
@@ -1004,7 +998,6 @@ export function useChart(
     []
   );
 
-  // Set full OHLCV series data + EMA
   const setData = useCallback((bars: BarData[], preserveRange: boolean = false) => {
     if (!candlestickSeriesRef.current || !volumeSeriesRef.current || !emaSeriesRef.current) return;
     barsRef.current = [...bars];
@@ -1077,7 +1070,6 @@ export function useChart(
     }
   }, [applySeriesData, forceVerticalAutoscale, updatePriceFormat]);
 
-  // Set full OHLCV series data and focus a target logical range while preserving Option B aspect ratio
   const focusDataAndRange = useCallback(
     (bars: BarData[], from: number, to: number) => {
       if (!candlestickSeriesRef.current || !volumeSeriesRef.current || !emaSeriesRef.current) return;
@@ -1133,7 +1125,6 @@ export function useChart(
     [applySeriesData, forceVerticalAutoscale, updatePriceFormat]
   );
 
-  // Update single bar (real-time tick or replay step)
   const updateBar = useCallback((bar: BarData) => {
     if (!candlestickSeriesRef.current || !volumeSeriesRef.current || !emaSeriesRef.current) return;
 
@@ -1167,7 +1158,6 @@ export function useChart(
 
     const themeConfig = CHART_THEMES[themeRef.current];
 
-    // Out-of-order bar: lightweight-charts update() throws if time < lastTime, so rebuild via setData()
     if (isOutOfOrder) {
       const allSorted = barsRef.current;
       const candles: CandlestickData[] = allSorted.map((b) => ({
@@ -1222,7 +1212,6 @@ export function useChart(
       color: isBull ? themeConfig.volume.bull : themeConfig.volume.bear,
     };
 
-    // Calculate incremental EMA (period = 20) matching calculateEMA() for both < 20 and >= 20 bars
     const period = 20;
     const k = 2 / (period + 1);
     const currentBars = barsRef.current;

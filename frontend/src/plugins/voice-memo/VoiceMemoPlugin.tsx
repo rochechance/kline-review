@@ -43,7 +43,6 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
     setManualText('');
   }, []);
 
-  // Close manual input modal on Escape (with IME composing guard)
   useEffect(() => {
     if (!isManualModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -77,7 +76,6 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
         return;
       }
 
-      // Calculate placement: Latest visible bar or center
       let targetTime: number;
       let targetBarIndex = 1;
 
@@ -89,7 +87,6 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
         targetTime = Math.floor(Date.now() / 1000);
       }
 
-      // Calculate price: Current price or midpoint of visible bars
       let targetPrice = currentPrice;
       if (!targetPrice || targetPrice <= 0) {
         if (visibleBars && visibleBars.length > 0) {
@@ -159,7 +156,7 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
 
   const handleToggleListening = () => {
     if (status === 'listening') {
-      // Stop gracefully; final transcript will be committed in onEnd without truncating tail words
+
       stopListening(false);
     } else if (status === 'idle') {
       if (!isSupported) {
@@ -199,7 +196,6 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
 
   const isToolbar = position === 'toolbar';
 
-  // Position classes
   const positionClass =
     position === 'bottom-left'
       ? 'absolute bottom-4 left-3 z-30'
@@ -351,10 +347,10 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
 
   return (
     <div className={`voice-memo-plugin select-none ${positionClass} ${className}`}>
-      {/* Toast Notification rendered via Portal */}
+      
       {portalTarget ? createPortal(toastNode, portalTarget) : toastNode}
 
-      {/* Main Microphone Button */}
+      
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -410,7 +406,7 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
           )}
         </button>
 
-        {/* Small fallback/manual text button - only shown in bottom-left mode */}
+        
         {!isToolbar && !isListening && (
           <button
             type="button"
@@ -428,10 +424,10 @@ export const VoiceMemoPlugin: React.FC<VoiceMemoPluginProps> = ({
         )}
       </div>
 
-      {/* Floating Live Speech Recognition Popover rendered via Portal */}
+      
       {portalTarget ? createPortal(popoverNode, portalTarget) : popoverNode}
 
-      {/* Manual Input Fallback Modal rendered via Portal */}
+      
       {portalTarget ? createPortal(manualModalNode, portalTarget) : manualModalNode}
     </div>
   );

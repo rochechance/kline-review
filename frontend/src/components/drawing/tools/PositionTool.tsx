@@ -1,4 +1,5 @@
 import React from 'react';
+import { useToolDrag, type DragStart } from './shared';
 
 export interface PositionToolProps {
   id: string;
@@ -15,11 +16,7 @@ export interface PositionToolProps {
   interactive?: boolean;
   draggable?: boolean;
   onSelect?: () => void;
-  onDragStart?: (
-    e: React.PointerEvent | React.MouseEvent,
-    mode: 'move-whole' | 'move-anchor',
-    anchorIndex?: number
-  ) => void;
+  onDragStart?: DragStart;
   dataTestId?: string;
 }
 
@@ -41,6 +38,8 @@ export const PositionTool: React.FC<PositionToolProps> = ({
   onDragStart,
   dataTestId,
 }) => {
+  const { bodyCursorClass, anchorClass, handleBodyPointerDown, handleBodyMouseDown, handleAnchorPointerDown, handleAnchorMouseDown } =
+    useToolDrag(interactive, draggable, onDragStart);
   if (
     !Number.isFinite(startX) ||
     !Number.isFinite(endX) ||
@@ -54,14 +53,6 @@ export const PositionTool: React.FC<PositionToolProps> = ({
     return null;
   }
 
-  const isDraggable = interactive && (draggable ?? true);
-  const bodyCursorClass = interactive ? (isDraggable ? 'cursor-move' : 'cursor-pointer') : undefined;
-  const anchorClass = (resizeCursor: string) =>
-    isDraggable
-      ? `${resizeCursor} hover:scale-125 transition-transform`
-      : interactive
-      ? 'cursor-pointer'
-      : 'pointer-events-none';
 
   const MIN_WIDTH = 100;
   const x = startX;
@@ -74,36 +65,12 @@ export const PositionTool: React.FC<PositionToolProps> = ({
   const reward = Math.abs(targetPrice - entryPrice);
   const rr = risk > 0 ? reward / risk : 0;
 
-  // Geometry for profit target and stop loss zones
   const targetTop = Math.min(entryY, targetY);
   const targetHeight = Math.max(Math.abs(entryY - targetY), 2);
 
   const stopTop = Math.min(entryY, stopY);
   const stopHeight = Math.max(Math.abs(entryY - stopY), 2);
 
-  const handleBodyPointerDown = (e: React.PointerEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleBodyMouseDown = (e: React.MouseEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleAnchorPointerDown = (e: React.PointerEvent, anchorIndex: number) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', anchorIndex);
-  };
-
-  const handleAnchorMouseDown = (e: React.MouseEvent, anchorIndex: number) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', anchorIndex);
-  };
 
   return (
     <g
@@ -125,7 +92,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
       onPointerDown={interactive ? handleBodyPointerDown : undefined}
       onMouseDown={interactive ? handleBodyMouseDown : undefined}
     >
-      {/* Invisible overall background rect for reliable grabbing anywhere inside the position box */}
+      
       <rect
         x={x}
         y={Math.min(targetTop, stopTop)}
@@ -135,7 +102,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Profit Target Zone */}
+      
       <rect
         x={x}
         y={targetTop}
@@ -147,7 +114,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Stop Loss Zone */}
+      
       <rect
         x={x}
         y={stopTop}
@@ -159,7 +126,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Entry Reference Line */}
+      
       <line
         x1={x}
         y1={entryY}
@@ -171,7 +138,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Target Price Boundary Line */}
+      
       <line
         x1={x}
         y1={targetY}
@@ -182,7 +149,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Stop Price Boundary Line */}
+      
       <line
         x1={x}
         y1={stopY}
@@ -193,9 +160,9 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Centered Risk:Reward Badge & Labels */}
+      
       <g transform={`translate(${x + w / 2}, ${entryY})`} className={bodyCursorClass}>
-        {/* Background pill */}
+        
         <rect
           x={-56}
           y={-12}
@@ -219,7 +186,7 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         </text>
       </g>
 
-      {/* Target & Stop quick stats overlay */}
+      
       <text
         x={x + 6}
         y={targetY + (resolvedDirection === 'long' ? 14 : -6)}
@@ -244,12 +211,12 @@ export const PositionTool: React.FC<PositionToolProps> = ({
         Stop: {stopPrice.toFixed(2)} (-{risk.toFixed(2)})
       </text>
 
-      {/* Selected handles */}
+      
       {selected && (
         <>
-          {/* 0: Entry start handle */}
+          
           <g
-            className={anchorClass('cursor-nwse-resize')}
+            className={anchorClass.replace('cursor-move','cursor-nwse-resize')}
             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
             data-testid={`drawing-position-anchor-${id}-0`}
             onPointerDown={interactive ? (e) => handleAnchorPointerDown(e, 0) : undefined}
@@ -259,9 +226,9 @@ export const PositionTool: React.FC<PositionToolProps> = ({
             <circle cx={x} cy={entryY} r={5} fill="#ffffff" stroke="#758696" strokeWidth={2} />
           </g>
 
-          {/* 3: End duration handle */}
+          
           <g
-            className={anchorClass('cursor-ew-resize')}
+            className={anchorClass.replace('cursor-move','cursor-ew-resize')}
             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
             data-testid={`drawing-position-anchor-${id}-3`}
             onPointerDown={interactive ? (e) => handleAnchorPointerDown(e, 3) : undefined}
@@ -271,9 +238,9 @@ export const PositionTool: React.FC<PositionToolProps> = ({
             <circle cx={x + w} cy={entryY} r={5} fill="#ffffff" stroke="#758696" strokeWidth={2} />
           </g>
 
-          {/* 1: Target handle */}
+          
           <g
-            className={anchorClass('cursor-ns-resize')}
+            className={anchorClass.replace('cursor-move','cursor-ns-resize')}
             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
             data-testid={`drawing-position-anchor-${id}-1`}
             onPointerDown={interactive ? (e) => handleAnchorPointerDown(e, 1) : undefined}
@@ -283,9 +250,9 @@ export const PositionTool: React.FC<PositionToolProps> = ({
             <circle cx={x + w} cy={targetY} r={5} fill="#ffffff" stroke="#089981" strokeWidth={2} />
           </g>
 
-          {/* 2: Stop handle */}
+          
           <g
-            className={anchorClass('cursor-ns-resize')}
+            className={anchorClass.replace('cursor-move','cursor-ns-resize')}
             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
             data-testid={`drawing-position-anchor-${id}-2`}
             onPointerDown={interactive ? (e) => handleAnchorPointerDown(e, 2) : undefined}

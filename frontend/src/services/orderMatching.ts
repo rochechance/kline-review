@@ -49,10 +49,6 @@ export interface OrderMatchingResult {
   balanceDelta: number;
 }
 
-/**
- * Matches pending limit and stop orders against current bar prices and fills them into independent positions.
- * Performs conservative Stop Loss and Take Profit execution for open positions.
- */
 export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchingResult {
   const {
     orders,
@@ -100,7 +96,7 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
   const barTimeMs = currentBar ? toMsTimestamp(currentBar.time) : Date.now();
 
   orders.forEach((order) => {
-    // Skip orders belonging to a different symbol
+
     if (symbol && !symbolsMatch(order.symbol, symbol)) {
       remainingOrders.push(order);
       return;
@@ -179,7 +175,6 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
             if (f >= 0) posStartBar = f + 1;
           }
         } catch {
-          // ignore
         }
       }
       filledPositions.push({
@@ -229,7 +224,7 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
   const survivingPositions: PositionItem[] = [];
 
   [...currentPositions, ...filledPositions].forEach((pos) => {
-    // Skip positions belonging to a different symbol
+
     if (symbol && !symbolsMatch(pos.symbol, symbol)) {
       survivingPositions.push(pos);
       return;
@@ -242,9 +237,6 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
     const multiplier = getSymbolMultiplier(pos.symbol);
     let triggeredExit: { type: 'TP' | 'SL'; price: number; note?: string } | null = null;
 
-    // Conservative execution: check Stop Loss before Take Profit when both fall in the same bar,
-    // apply gap-through-open fill when bar opens beyond SL/TP, and do not optimistically trigger TP
-    // on the exact same bar an order was just filled.
     if (pos.stopLossPrice) {
       if (isLong) {
         if (!isNewlyFilled && barOpen <= pos.stopLossPrice) {
@@ -381,7 +373,6 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
             }
           }
         } catch {
-          // ignore
         }
       }
       if (!tradeStartBar && tradeExitBar && snap.length > 0) {
@@ -391,7 +382,6 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
         tradeExitBar = tradeStartBar + snap.length - 1;
       }
 
-      // Calculate risk metrics using intended entry price and initial hard SL so entry slippage and moved SL never distort R-multiples
       const initialSLForRisk = pos.initialStopLossPrice ?? pos.stopLossPrice;
       const riskEntryPrice = pos.intendedEntryPrice ?? pos.entryPrice;
       const riskDistance = initialSLForRisk ? Math.abs(riskEntryPrice - initialSLForRisk) : 0;
@@ -519,7 +509,6 @@ export function matchOrdersAndPositions(ctx: OrderMatchingContext): OrderMatchin
       );
       const pnlPercent = notionalUsd > 0 ? (pnl / notionalUsd) * 100 : 0;
 
-      // Intra-bar MAE / MFE tracking
       const initialSLForRisk = pos.initialStopLossPrice ?? pos.stopLossPrice;
       const riskEntryPrice = pos.intendedEntryPrice ?? pos.entryPrice;
       const riskDistance = initialSLForRisk ? Math.abs(riskEntryPrice - initialSLForRisk) : 0;

@@ -189,14 +189,12 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
     return String(val);
   };
 
-  // Refresh authoritative trade history from backend whenever drawer is opened
   useEffect(() => {
     if (isDrawerOpen) {
       tradingStore.hydrateFromBackend();
     }
   }, [isDrawerOpen]);
 
-  // Keyboard shortcut listener: close on Esc key
   useEffect(() => {
     if (!isDrawerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -258,7 +256,6 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
           };
         }
       } catch {
-        // Ignore fetch failure and proceed with available data
       }
     }
 
@@ -274,7 +271,6 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
       ? timeframe
       : effectiveTrade.timeframe || timeframe;
 
-    // Calculate startBarNumber accurately (only match against current chart bars when same symbol/timeframe):
     let calculatedStartBar = effectiveTrade.startBarNumber;
     if (canUseCurrentChartBars && !calculatedStartBar && allBars.length > 0) {
       const targetBars = exportVisibleBars.length > 0 ? exportVisibleBars : exportAllBars;
@@ -466,16 +462,16 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
           : 'bg-white border-slate-200 text-slate-900'
       }`}
     >
-      {/* Top Navigation Header */}
+      
       <div
         data-testid="drawer-top-header"
         className={`min-h-12 px-3 sm:px-4 py-1.5 border-b flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-3 shrink-0 transition-colors duration-150 ${
           isDark ? 'bg-[#1e222d] border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
         }`}
       >
-        {/* Left: Back to Chart & Title & View Tabs */}
+        
         <div className="min-w-0 flex-1 flex flex-wrap md:flex-nowrap items-center gap-2 sm:gap-3">
-          {/* Back Button */}
+          
           <button
             type="button"
             data-testid="back-to-chart-btn"
@@ -491,7 +487,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
             <span className="font-semibold">返回 K 线图表</span>
           </button>
 
-          {/* Portal Title & Paper Trading Indicator */}
+          
           <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm shrink-0 whitespace-nowrap">
             <span className="w-2.5 h-2.5 rounded-full bg-[#089981] shrink-0" />
             <span className={isDark ? 'text-white' : 'text-slate-900'}>
@@ -504,7 +500,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
 
           <div className={`hidden md:block w-[1px] h-5 ${isDark ? 'bg-[#2a2e39]' : 'bg-slate-200'} shrink-0`} />
 
-          {/* View Switcher Tabs */}
+          
           <div
             data-testid="drawer-nav-tabs"
             className="flex items-center gap-1 w-full md:w-auto overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
@@ -559,9 +555,9 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
           </div>
         </div>
 
-        {/* Right: Quick Reset & Close */}
+        
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 self-start md:self-auto">
-          {/* Quick initialBalance presets */}
+          
           <div className="hidden lg:flex items-center gap-1 text-[11px]">
             <span className={isDark ? 'text-[#787b86]' : 'text-slate-500'}>重置资金:</span>
             {[10000, 50000, 100000].map((amt) => (
@@ -592,7 +588,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
             ))}
           </div>
 
-          {/* Custom reset button */}
+          
           <button
             type="button"
             data-testid="reset-custom-balance-btn"
@@ -628,7 +624,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
             <span className="hidden sm:inline">自定义重置</span>
           </button>
 
-          {/* Close Panel Button */}
+          
           <button
             type="button"
             onClick={() => toggleDrawer(false)}
@@ -644,10 +640,10 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
         </div>
       </div>
 
-      {/* Main Content Area based on Active Tab */}
+      
       {activeTab === 'trades' && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Account & Risk Metrics Summary Strip */}
+          
           <div
             data-testid="metrics-summary-strip"
             className={`px-3 sm:px-4 py-2 border-b text-[11px] select-text transition-colors duration-150 ${
@@ -788,7 +784,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
             </div>
           </div>
 
-          {/* Trade History Section Tab / Header */}
+          
           <div
             className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b text-[11px] font-medium transition-colors duration-150 ${
               isDark ? 'bg-[#000000] border-[#2a2e39]' : 'bg-white border-slate-200'
@@ -799,7 +795,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                 Trade History ({filteredTradeHistory.length})
               </div>
 
-              {/* Segmented Filter Tab */}
+              
               <div
                 data-testid="trade-history-execution-filter"
                 className="flex items-center gap-1 bg-slate-100 dark:bg-[#1e222d] p-0.5 rounded-md border border-slate-200 dark:border-[#2a2e39]"
@@ -887,7 +883,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
             </div>
           </div>
 
-          {/* Trade History Table */}
+          
           <div
             data-testid="trade-history-table-container"
             className={`flex-1 overflow-auto select-text transition-colors duration-150 ${isDark ? 'bg-[#000000]' : 'bg-white'}`}
@@ -1136,7 +1132,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                         </td>
                         <td className="py-2 px-3 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {/* Export Count Badge */}
+                            
                             <span
                               data-testid={`export-count-${tr.id}`}
                               className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] flex items-center gap-1 border select-none ${
@@ -1149,7 +1145,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                               <span>导出: {tr.svgExportCount ?? 0}次</span>
                             </span>
 
-                            {/* Star Toggle Button */}
+                            
                             <button
                               type="button"
                               data-testid={`star-trade-btn-${tr.id}`}
@@ -1171,7 +1167,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                               <Star className={`w-3.5 h-3.5 ${tr.isStarred ? 'fill-[#e6a23c] text-[#e6a23c]' : ''}`} />
                             </button>
 
-                            {/* Retry / Replay Trade Button */}
+                            
                             <button
                               type="button"
                               data-testid={`retry-trade-btn-${tr.id}`}
@@ -1187,7 +1183,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                               <span>重做 ↺</span>
                             </button>
 
-                            {/* Tag Button */}
+                            
                             <button
                               type="button"
                               data-testid={`tag-trade-btn-${tr.id}`}
@@ -1203,7 +1199,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                               <span>标签</span>
                             </button>
 
-                            {/* Export SVG Button */}
+                            
                             <button
                               type="button"
                               data-testid={`export-svg-btn-${tr.id}`}
@@ -1219,7 +1215,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
                               <span>导出 SVG</span>
                             </button>
 
-                            {/* Delete Trade Button */}
+                            
                             <button
                               type="button"
                               data-testid={`delete-trade-btn-${tr.id}`}
@@ -1253,7 +1249,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
         </div>
       )}
 
-      {/* Tab 2: Performance & Analytics Dashboard */}
+      
       {activeTab === 'analytics' && (
         <AnalyticsDashboard
           tradeHistory={tradeHistory}
@@ -1269,12 +1265,12 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
         />
       )}
 
-      {/* Tab 3: Positions & Pending Orders */}
+      
       {activeTab === 'positions' && (
         <div className={`flex-1 flex flex-col overflow-y-auto p-4 space-y-5 transition-colors ${
           isDark ? 'bg-[#000000]' : 'bg-slate-50'
         }`}>
-          {/* Active Positions Section */}
+          
           <div
             className={`p-4 rounded-lg border transition-colors ${
               isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -1429,7 +1425,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
             </div>
           </div>
 
-          {/* Pending Orders Section */}
+          
           <div
             className={`p-4 rounded-lg border transition-colors ${
               isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -1553,7 +1549,7 @@ export const PaperTradingDrawer: React.FC<PaperTradingDrawerProps> = ({
         </div>
       )}
 
-      {/* Floating Toast Notification */}
+      
       {toastMessage && (
         <div
           data-testid="download-svg-toast"

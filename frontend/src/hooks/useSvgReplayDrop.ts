@@ -23,9 +23,6 @@ export interface UseSvgReplayDropResult {
   handleDrop: (e: React.DragEvent) => Promise<void>;
 }
 
-/**
- * Encapsulates drag & drop event handlers and SVG file parsing/loading for replay sessions.
- */
 export function useSvgReplayDrop(options: UseSvgReplayDropOptions): UseSvgReplayDropResult {
   const {
     setBars,

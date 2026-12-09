@@ -2,11 +2,6 @@ import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IChartApi } from 'lightweight-charts';
 
-/**
- * Keeps DOM/SVG overlays synchronized with Lightweight Charts canvas paints in the exact same
- * animation frame by coalescing visible-range, vertical-scale, and resize updates into a
- * single microtask flushed synchronously before browser composite.
- */
 export function useChartRenderSync(
   chart: IChartApi | null | undefined,
   elementRef: React.RefObject<Element>
@@ -24,7 +19,7 @@ export function useChartRenderSync(
           setTick((t) => t + 1);
         });
       } catch {
-        // Fallback when triggered re-entrantly inside an active React render/commit
+
         setTick((t) => t + 1);
       }
     };
@@ -46,11 +41,9 @@ export function useChartRenderSync(
           try {
             chart.timeScale().unsubscribeVisibleLogicalRangeChange(scheduleSync);
           } catch {
-            // Ignored
           }
         };
       } catch {
-        // Ignored if test mock lacks subscription
       }
     }
 

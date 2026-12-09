@@ -1,4 +1,5 @@
 import React from 'react';
+import { useToolDrag, dashArrayFor, type DragStart } from './shared';
 
 export interface HorizontalRayProps {
   id: string;
@@ -12,11 +13,7 @@ export interface HorizontalRayProps {
   interactive?: boolean;
   draggable?: boolean;
   onSelect?: () => void;
-  onDragStart?: (
-    e: React.PointerEvent | React.MouseEvent,
-    mode: 'move-whole' | 'move-anchor',
-    anchorIndex?: number
-  ) => void;
+  onDragStart?: DragStart;
   dataTestId?: string;
 }
 
@@ -35,41 +32,12 @@ export const HorizontalRay: React.FC<HorizontalRayProps> = ({
   onDragStart,
   dataTestId,
 }) => {
-  const isDraggable = interactive && (draggable ?? true);
-  const bodyCursorClass = interactive ? (isDraggable ? 'cursor-move' : 'cursor-pointer') : undefined;
-  const anchorClass = isDraggable
-    ? 'cursor-move hover:scale-125 transition-transform'
-    : interactive
-    ? 'cursor-pointer'
-    : 'pointer-events-none';
-  const dashArray =
-    lineStyle === 'dashed' ? '6,4' : lineStyle === 'dotted' ? '2,2' : undefined;
+  const { bodyCursorClass, anchorClass, handleBodyPointerDown, handleBodyMouseDown, handleAnchorPointerDown, handleAnchorMouseDown } =
+    useToolDrag(interactive, draggable, onDragStart);
+  const dashArray = dashArrayFor(lineStyle);
 
   const targetX = Math.max(width, x + 1000);
 
-  const handleBodyPointerDown = (e: React.PointerEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleBodyMouseDown = (e: React.MouseEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleAnchorPointerDown = (e: React.PointerEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', 0);
-  };
-
-  const handleAnchorMouseDown = (e: React.MouseEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', 0);
-  };
 
   return (
     <g
@@ -91,7 +59,7 @@ export const HorizontalRay: React.FC<HorizontalRayProps> = ({
       onPointerDown={interactive ? handleBodyPointerDown : undefined}
       onMouseDown={interactive ? handleBodyMouseDown : undefined}
     >
-      {/* Hit-test line */}
+      
       <line
         x1={x}
         y1={y}
@@ -102,7 +70,7 @@ export const HorizontalRay: React.FC<HorizontalRayProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Visible ray line extending to the right */}
+      
       <line
         x1={x}
         y1={y}
@@ -114,13 +82,13 @@ export const HorizontalRay: React.FC<HorizontalRayProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Anchor handle at origin */}
+      
       <g
         className={anchorClass}
         style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
         data-testid={`drawing-ray-anchor-${id}`}
-        onPointerDown={interactive ? handleAnchorPointerDown : undefined}
-        onMouseDown={interactive ? handleAnchorMouseDown : undefined}
+        onPointerDown={interactive ? (e) => handleAnchorPointerDown(e, 0) : undefined}
+        onMouseDown={interactive ? (e) => handleAnchorMouseDown(e, 0) : undefined}
       >
         <circle cx={x} cy={y} r={12} fill="transparent" />
         <circle cx={x} cy={y} r={selected ? 5 : 4} fill="#ffffff" stroke={color} strokeWidth={2} />

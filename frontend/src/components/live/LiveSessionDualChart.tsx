@@ -41,20 +41,16 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
 }) => {
   const isDark = theme === 'dark';
 
-  // 1. Beijing Time state (updated every second)
   const [beijingTime, setBeijingTime] = useState<BeijingTimeInfo>(() => getBeijingTime());
 
-  // 2. Active Session state & Auto-Follow toggle
   const [autoFollowSession, setAutoFollowSession] = useState<boolean>(true);
   const [selectedSessionId, setSelectedSessionId] = useState<SessionId>(() => {
     return detectTradingSession(getBeijingTime().totalMinutes);
   });
 
-  // 3. Current active symbols for Top & Bottom charts
   const [topSymbol, setTopSymbol] = useState<string>(() => TRADING_SESSIONS[selectedSessionId].topSymbol);
   const [bottomSymbol, setBottomSymbol] = useState<string>(() => TRADING_SESSIONS[selectedSessionId].bottomSymbol);
 
-  // Available symbols from backend
   const [availableSymbols, setAvailableSymbols] = useState<string[]>([
     'JP225',
     'USDJPY',
@@ -70,12 +66,10 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     'DEUIDXEUR',
   ]);
 
-  // 4. Timeframe state
   const [topTimeframe, setTopTimeframe] = useState<string>('5m');
   const [bottomTimeframe, setBottomTimeframe] = useState<string>('5m');
   const [syncTimeframe, setSyncTimeframe] = useState<boolean>(false);
 
-  // 5. Chart Data state
   const [topBars, setTopBars] = useState<BarData[]>([]);
   const [bottomBars, setBottomBars] = useState<BarData[]>([]);
   const [isTopLoading, setIsTopLoading] = useState<boolean>(false);
@@ -83,30 +77,26 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
   const [topError, setTopError] = useState<string | null>(null);
   const [bottomError, setBottomError] = useState<string | null>(null);
 
-  // 6. Split view ratio (percentage height for top chart: 20 to 80, or 100/0 for fullscreen)
   const [splitRatio, setSplitRatio] = useState<number>(50);
   const [fullscreenPanel, setFullscreenPanel] = useState<'none' | 'top' | 'bottom'>('none');
   const containerRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef<boolean>(false);
 
-  // Dropdown open states
   const [isTopDropdownOpen, setIsTopDropdownOpen] = useState(false);
   const [isBottomDropdownOpen, setIsBottomDropdownOpen] = useState(false);
   const topDropdownRef = useRef<HTMLDivElement>(null);
   const bottomDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Chart ready refs
   const topChartParamsRef = useRef<ChartReadyParams | null>(null);
   const bottomChartParamsRef = useRef<ChartReadyParams | null>(null);
 
-  // Fetch available symbols on mount
   useEffect(() => {
     let isMounted = true;
     fetchSymbols()
       .then((symbols: SymbolInfo[]) => {
         if (!isMounted || !symbols || symbols.length === 0) return;
         const symList = symbols.map((s) => s.symbol);
-        // Prepend recommended session symbols if not already present
+
         const priority = ['JP225', 'USDJPY', 'GER30', 'EURUSD', 'SPX500', 'XAUUSD'];
         const merged = Array.from(new Set([...priority, ...symList]));
         setAvailableSymbols(merged);
@@ -119,7 +109,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     };
   }, []);
 
-  // Close dropdowns on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (topDropdownRef.current && !topDropdownRef.current.contains(e.target as Node)) {
@@ -133,7 +122,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Live Beijing clock ticking & session auto-follow
   useEffect(() => {
     const timer = setInterval(() => {
       const now = getBeijingTime();
@@ -152,7 +140,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     return () => clearInterval(timer);
   }, [autoFollowSession, selectedSessionId]);
 
-  // Handle manual session selection
   const handleSelectSession = useCallback((sessionId: SessionId) => {
     setSelectedSessionId(sessionId);
     const session = TRADING_SESSIONS[sessionId];
@@ -160,7 +147,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     setBottomSymbol(session.bottomSymbol);
   }, []);
 
-  // Load top chart bars
   const loadTopBars = useCallback(async () => {
     setIsTopLoading(true);
     setTopError(null);
@@ -179,7 +165,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     }
   }, [topSymbol, topTimeframe]);
 
-  // Load bottom chart bars
   const loadBottomBars = useCallback(async () => {
     setIsBottomLoading(true);
     setBottomError(null);
@@ -206,10 +191,9 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     loadBottomBars();
   }, [loadBottomBars]);
 
-  // Periodic poll to simulate live market data updates every 5s
   useEffect(() => {
     const pollInterval = setInterval(() => {
-      // Background re-fetch top bars
+
       fetchBars(topSymbol, topTimeframe, undefined, { limit: 600 })
         .then((data) => {
           if (Array.isArray(data) && data.length > 0) {
@@ -218,7 +202,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
         })
         .catch(() => {});
 
-      // Background re-fetch bottom bars
       fetchBars(bottomSymbol, bottomTimeframe, undefined, { limit: 600 })
         .then((data) => {
           if (Array.isArray(data) && data.length > 0) {
@@ -231,7 +214,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     return () => clearInterval(pollInterval);
   }, [topSymbol, topTimeframe, bottomSymbol, bottomTimeframe]);
 
-  // Handle Dragging Splitter
   const handleSplitterMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     isDraggingRef.current = true;
@@ -241,7 +223,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
       const rect = containerRef.current.getBoundingClientRect();
       const relativeY = moveEvent.clientY - rect.top;
       const pct = (relativeY / rect.height) * 100;
-      // Clamp between 20% and 80%
+
       const clamped = Math.max(20, Math.min(80, Math.round(pct)));
       setSplitRatio(clamped);
       setFullscreenPanel('none');
@@ -280,7 +262,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     window.addEventListener('touchend', onTouchEnd);
   }, []);
 
-  // Timeframe change handlers with sync support
   const handleTopTimeframeChange = useCallback(
     (tf: string) => {
       setTopTimeframe(tf);
@@ -301,7 +282,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     [syncTimeframe]
   );
 
-  // Latest stats calculation for Top & Bottom
   const topStats = useMemo(() => {
     if (!topBars || topBars.length === 0) return null;
     const last = topBars[topBars.length - 1];
@@ -338,7 +318,6 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
     };
   }, [bottomBars, bottomSymbol]);
 
-  // Actual heights based on fullscreen
   const effectiveTopHeight = fullscreenPanel === 'top' ? '100%' : fullscreenPanel === 'bottom' ? '0%' : `${splitRatio}%`;
   const effectiveBottomHeight =
     fullscreenPanel === 'bottom' ? '100%' : fullscreenPanel === 'top' ? '0%' : `${100 - splitRatio}%`;
@@ -349,15 +328,13 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
         isDark ? 'bg-[#000000] text-[#d1d4dc]' : 'bg-[#f8f9fc] text-[#131722]'
       }`}
     >
-      {/* =========================================================================
-          TOP BANNER: Beijing Time, Session Switcher, Live Mode Controls
-      ========================================================================== */}
+      
       <header
         className={`h-11 px-3 border-b flex items-center justify-between z-30 flex-shrink-0 text-xs ${
           isDark ? 'bg-[#0d0e12] border-[#242731]' : 'bg-white border-[#e0e3eb] shadow-sm'
         }`}
       >
-        {/* Left: Branding & Beijing Live Clock */}
+        
         <div className="flex items-center space-x-3">
           <div className="flex items-center space-x-1.5 font-bold tracking-wide">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -379,7 +356,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             <span className="text-[10px] text-[#787b86]">UTC+8</span>
           </div>
 
-          {/* Auto Follow Session Toggle */}
+          
           <button
             type="button"
             data-testid="toggle-auto-follow"
@@ -400,7 +377,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
           </button>
         </div>
 
-        {/* Center: 3-Segment Session Switcher Buttons */}
+        
         <div className="flex items-center space-x-1.5">
           {(['asian', 'european', 'us'] as SessionId[]).map((sid) => {
             const s = TRADING_SESSIONS[sid];
@@ -441,9 +418,9 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
           })}
         </div>
 
-        {/* Right: Layout ratio presets, Refresh, Mode Switch & Theme */}
+        
         <div className="flex items-center space-x-2">
-          {/* Ratio presets */}
+          
           <div className="flex items-center space-x-1 border-r pr-2 border-gray-700/40">
             <button
               type="button"
@@ -498,7 +475,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             </button>
           </div>
 
-          {/* Sync Timeframe Toggle */}
+          
           <button
             type="button"
             onClick={() => setSyncTimeframe((prev) => !prev)}
@@ -515,7 +492,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             <span className="text-[9px]">{syncTimeframe ? '开' : '关'}</span>
           </button>
 
-          {/* Refresh Data */}
+          
           <button
             type="button"
             data-testid="refresh-dual-charts-btn"
@@ -529,7 +506,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 ${isTopLoading || isBottomLoading ? 'animate-spin text-blue-400' : ''}`} />
           </button>
 
-          {/* Switch to Replay mode button */}
+          
           {onSwitchToReplayMode && (
             <button
               type="button"
@@ -547,7 +524,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             </button>
           )}
 
-          {/* Toggle Theme */}
+          
           {onToggleTheme && (
             <button
               type="button"
@@ -561,13 +538,9 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
         </div>
       </header>
 
-      {/* =========================================================================
-          MAIN DUAL CHART CONTAINER (Vertical Split)
-      ========================================================================== */}
+      
       <div ref={containerRef} className="flex-1 flex flex-col relative w-full h-full overflow-hidden">
-        {/* ---------------------------------------------------------------------
-            TOP CHART PANEL
-        ---------------------------------------------------------------------- */}
+        
         <div
           data-testid="top-chart-panel"
           style={{ height: effectiveTopHeight }}
@@ -575,19 +548,19 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             fullscreenPanel === 'bottom' ? 'hidden' : ''
           }`}
         >
-          {/* Top Chart Header Toolbar */}
+          
           <div
             className={`h-9 px-3 border-b flex items-center justify-between z-20 flex-shrink-0 text-xs ${
               isDark ? 'bg-[#111318] border-[#1e222d]' : 'bg-white border-[#e0e3eb]'
             }`}
           >
-            {/* Top Left: Symbol Selector & Timeframe */}
+            
             <div className="flex items-center space-x-2">
               <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
                 上屏 · 主力
               </span>
 
-              {/* Symbol selector dropdown */}
+              
               <div className="relative" ref={topDropdownRef}>
                 <button
                   type="button"
@@ -633,7 +606,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
                 )}
               </div>
 
-              {/* Top Timeframe buttons */}
+              
               <div className="flex items-center space-x-0.5 border-l pl-2 border-gray-700/40">
                 {TIMEFRAME_OPTIONS.map((tf) => (
                   <button
@@ -654,7 +627,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
               </div>
             </div>
 
-            {/* Top Right: Price Stats & Maximize button */}
+            
             <div className="flex items-center space-x-3 font-mono">
               {topStats && (
                 <div className="flex items-center space-x-2 text-xs">
@@ -685,7 +658,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             </div>
           </div>
 
-          {/* Top Chart Canvas */}
+          
           <div className="flex-1 relative w-full h-full overflow-hidden">
             {isTopLoading && topBars.length === 0 && (
               <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 text-[#848e9c] text-xs">
@@ -719,9 +692,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
           </div>
         </div>
 
-        {/* ---------------------------------------------------------------------
-            HORIZONTAL SPLITTER (Draggable Divider)
-        ---------------------------------------------------------------------- */}
+        
         {fullscreenPanel === 'none' && (
           <div
             data-testid="dual-chart-splitter"
@@ -733,7 +704,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             }`}
             title="按住鼠标拖拽调整上下图表高度比例，双击快速重置 1:1"
           >
-            {/* Center Grab Handle & Ratio Badge */}
+            
             <div
               className={`px-3 py-0.5 rounded-full text-[9px] font-mono font-bold flex items-center space-x-1.5 shadow-sm transition-transform group-hover:scale-105 ${
                 isDark ? 'bg-[#262b38] text-[#848e9c] group-hover:text-white group-hover:bg-[#2962ff]' : 'bg-white text-gray-700 group-hover:text-white group-hover:bg-[#2962ff]'
@@ -745,9 +716,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
           </div>
         )}
 
-        {/* ---------------------------------------------------------------------
-            BOTTOM CHART PANEL
-        ---------------------------------------------------------------------- */}
+        
         <div
           data-testid="bottom-chart-panel"
           style={{ height: effectiveBottomHeight }}
@@ -755,19 +724,19 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             fullscreenPanel === 'top' ? 'hidden' : ''
           }`}
         >
-          {/* Bottom Chart Header Toolbar */}
+          
           <div
             className={`h-9 px-3 border-b flex items-center justify-between z-20 flex-shrink-0 text-xs ${
               isDark ? 'bg-[#111318] border-[#1e222d]' : 'bg-white border-[#e0e3eb]'
             }`}
           >
-            {/* Bottom Left: Symbol Selector & Timeframe */}
+            
             <div className="flex items-center space-x-2">
               <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                 下屏 · 联动
               </span>
 
-              {/* Symbol selector dropdown */}
+              
               <div className="relative" ref={bottomDropdownRef}>
                 <button
                   type="button"
@@ -813,7 +782,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
                 )}
               </div>
 
-              {/* Bottom Timeframe buttons */}
+              
               <div className="flex items-center space-x-0.5 border-l pl-2 border-gray-700/40">
                 {TIMEFRAME_OPTIONS.map((tf) => (
                   <button
@@ -834,7 +803,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
               </div>
             </div>
 
-            {/* Bottom Right: Price Stats & Maximize button */}
+            
             <div className="flex items-center space-x-3 font-mono">
               {bottomStats && (
                 <div className="flex items-center space-x-2 text-xs">
@@ -865,7 +834,7 @@ export const LiveSessionDualChart: React.FC<LiveSessionDualChartProps> = ({
             </div>
           </div>
 
-          {/* Bottom Chart Canvas */}
+          
           <div className="flex-1 relative w-full h-full overflow-hidden">
             {isBottomLoading && bottomBars.length === 0 && (
               <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 text-[#848e9c] text-xs">

@@ -164,7 +164,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         </>
       )}
 
-      {/* Trading Records / Paper Trading Drawer button (Moved to left sidebar) */}
+      
       <button
         type="button"
         data-testid="left-tool-trading-records"
@@ -183,7 +183,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         <ClipboardList className="w-4 h-4" />
       </button>
 
-      {/* Chart Style Toggle: Candlestick / Line Chart */}
+      
       {!isPhone && (
         <button
           type="button"
@@ -204,7 +204,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         </button>
       )}
 
-      {/* Auto Jump to TP/SL on Entry Toggle */}
+      
       <button
         type="button"
         data-testid="left-tool-auto-jump-exit"
@@ -233,7 +233,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         <FastForward className="w-4 h-4" />
       </button>
 
-      {/* Auto Random New Chart After Trade Close Toggle */}
+      
       <button
         type="button"
         data-testid="left-tool-auto-random-after-trade"
@@ -262,7 +262,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         <Shuffle className="w-4 h-4" />
       </button>
 
-      {/* Symbol Gap Category Filter Toggle (All -> Continuous 24h -> Session Gap) */}
+      
       {!isPhone && (
         <button
           type="button"
@@ -304,12 +304,12 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         </button>
       )}
 
-      {/* Spacer to push utility/bottom tools to the bottom-left corner */}
+      
       <div className="flex-1" />
 
-      {/* Bottom Functional Area (左侧侧边栏左下角: 随机K线, 跳过此题, 语音记录, 日夜模式, 撤销, 垃圾桶) */}
+      
       <div className={`flex flex-col items-center ${isPhone ? 'space-y-1.5' : 'space-y-0.5'} w-full`}>
-        {/* Skip Current Slice / Question Button (Pass / X) */}
+        
         {!isPhone && (
           <button
             type="button"
@@ -326,7 +326,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
           </button>
         )}
 
-        {/* Random K-Line Button */}
+        
         <button
           type="button"
           data-testid="left-tool-random-kline"
@@ -345,7 +345,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
           <>
             <div className={`w-5 h-[1px] ${isDark ? 'bg-[#2a2e39]' : 'bg-[#e0e3eb]'} my-1`} />
 
-            {/* Voice Memo Recording Button - Positioned at bottom-left corner replacing text annotation */}
+            
             <VoiceMemoPlugin
               position="toolbar"
               theme={theme}
@@ -359,7 +359,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
           </>
         )}
 
-        {/* Theme Toggle Button (Day B&W / Night Red-Green) */}
+        
         <button
           type="button"
           data-testid="left-tool-theme-toggle"
@@ -378,7 +378,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
           <>
             <div className={`w-5 h-[1px] ${isDark ? 'bg-[#2a2e39]' : 'bg-[#e0e3eb]'} my-1`} />
 
-            {/* Undo Drawing Button */}
+            
             <button
               type="button"
               data-testid="left-tool-undo"
@@ -396,7 +396,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
               <Undo2 className="w-4 h-4" />
             </button>
 
-            {/* Smart Trash / Delete Button */}
+            
             <button
               type="button"
               data-testid="left-tool-clear"

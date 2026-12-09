@@ -1,11 +1,4 @@
-/**
- * Trading Session & Dual-Chart Configuration
- * 
- * Supports 3-session linkage based on Beijing Time (UTC+8):
- * 1. 07:15 – 15:15 (Asian / 亚盘): JP225 (日经225) + USDJPY (美日)
- * 2. 15:15 – 21:30 (European / 欧盘): GER30 (德指) + EURUSD (欧美)
- * 3. 21:30 – 02:00 (US / 美盘): SPX500 (标普500) + XAUUSD (黄金)
- */
+
 
 export type SessionId = 'asian' | 'european' | 'us';
 
@@ -105,9 +98,6 @@ export interface BeijingTimeInfo {
   isOvernightRest: boolean;
 }
 
-/**
- * Calculate current Beijing Time (UTC+8) accurately.
- */
 export function getBeijingTime(date: Date = new Date()): BeijingTimeInfo {
   const utcMs = date.getTime() + date.getTimezoneOffset() * 60000;
   const beijingDate = new Date(utcMs + 8 * 3600000);
@@ -120,7 +110,6 @@ export function getBeijingTime(date: Date = new Date()): BeijingTimeInfo {
   const timeStr = `${pad(hours)}:${pad(minutes)}`;
   const fullTimeStr = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 
-  // Overnight rest between 02:00 (120) and 07:15 (435)
   const isOvernightRest = totalMinutes >= 120 && totalMinutes < 435;
 
   return {
@@ -134,18 +123,7 @@ export function getBeijingTime(date: Date = new Date()): BeijingTimeInfo {
   };
 }
 
-/**
- * Detect current session according to Beijing Time (UTC+8):
- * - 07:15 – 15:15: Asian
- * - 15:15 – 21:30: European
- * - 21:30 – 02:00: US
- * - 02:00 – 07:15: Defaults to Asian (preparing for Asian open)
- */
 export function detectTradingSession(totalMinutes: number): SessionId {
-  // 07:15 is 7*60 + 15 = 435
-  // 15:15 is 15*60 + 15 = 915
-  // 21:30 is 21*60 + 30 = 1290
-  // 02:00 is 2*60 = 120
 
   if (totalMinutes >= 435 && totalMinutes < 915) {
     return 'asian';
@@ -156,6 +134,6 @@ export function detectTradingSession(totalMinutes: number): SessionId {
   if (totalMinutes >= 1290 || totalMinutes < 120) {
     return 'us';
   }
-  // 02:00 - 07:15 overnight rest: prepare Asian
+
   return 'asian';
 }

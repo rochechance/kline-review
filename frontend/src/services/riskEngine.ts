@@ -19,10 +19,6 @@ export const POSITION_SIZE_OPTIONS: readonly PositionSizeOption[] = [
 
 const RISK_MATCH_EPSILON = 0.01;
 
-/**
- * Matches a numeric risk percentage (including persisted/serialized floats like 0.3333)
- * to one of the 6 canonical position size options.
- */
 export function findPositionSizeOption(raw: unknown): PositionSizeOption | undefined {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
     return undefined;
@@ -76,10 +72,6 @@ export interface RiskCalculationDetails {
   isOverRisk: boolean;
 }
 
-/**
- * Calculates position sizing and risk details based on account balance, stop loss distance,
- * quote-to-USD FX conversion, and symbol specifications (futures integer vs spot fractional sizing).
- */
 export function calculateRiskDetails(
   entryPrice: number,
   stopLossPrice: number,

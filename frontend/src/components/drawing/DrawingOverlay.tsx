@@ -143,14 +143,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     }
   }, []);
 
-  // Range export tool state
   const [rangeExportStart, setRangeExportStart] = useState<RangeExportPoint | null>(null);
   const rangeExportStartRef = useRef<RangeExportPoint | null>(null);
   const [rangeExportHover, setRangeExportHover] = useState<RangeExportPoint | null>(null);
   const isSelectingRangeRef = useRef<boolean>(false);
   const pointerDownPtRef = useRef<DraftPoint | null>(null);
 
-  // MT5-style middle-mouse temporary dashed measurement ruler state
   const [middleRuler, setMiddleRuler] = useState<MiddleRulerState | null>(null);
   const middleRulerActiveRef = useRef(false);
   const inlineTextEditorRef = useRef(inlineTextEditor);
@@ -274,7 +272,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   const chartRef = useRef(chart);
   chartRef.current = chart;
 
-  // MT5-style middle-mouse press-and-hold temporary dashed measurement ruler
   useEffect(() => {
     const clearMiddleRuler = () => {
       if (!middleRulerActiveRef.current) return;
@@ -333,13 +330,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return;
       }
 
-      // Only preventDefault on mousedown (not pointerdown) so browser autoscroll is blocked
-      // without suppressing compatibility mouse events.
       if (e.type === 'mousedown') {
         e.preventDefault();
       }
 
-      // If pointerdown already activated the ruler for this press, don't reset start on mousedown.
       if (middleRulerActiveRef.current) return;
 
       const x = e.clientX - (rect.left || 0);
@@ -448,7 +442,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       const decimals = getSymbolDecimals(symbol);
       const isLineChart = chartType === 'line';
 
-      // Single concise Markdown table optimized for AI (ChatGPT / Claude / Gemini) parsing and indexing
       const lines: string[] = [];
       if (isLineChart) {
         lines.push('| Bar | Close | EMA20 |');
@@ -518,7 +511,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     return Math.floor(Date.now() / 1000);
   }, [bars]);
 
-  // Re-project SVG elements in the exact same animation frame as Lightweight Charts canvas paints
   useChartRenderSync(chart, svgRef);
 
   const [isDrawing, setIsDrawing] = useState(false);
@@ -598,7 +590,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         draftRafIdRef.current = null;
       }
 
-      // Synchronous ref guard prevents double-commit when both pointerup and mouseup fire
       if (!isDrawingRef.current || !draft) return;
       isDrawingRef.current = false;
 
@@ -625,7 +616,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return;
       }
 
-      // Allow completion if dragged > 3px, or if single-click ray tool
       if (dx > 3 || dy > 3 || isRay) {
         const newId = `d_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const currentBarIndex = bars && bars.length > 0 ? bars.length : 1;
@@ -746,7 +736,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     if (!isInteractiveDrawingTool) return;
     if ('button' in e && typeof e.button === 'number' && e.button !== 0) return;
 
-    // Deduplicate pointer/mouse/touch compatibility events when a real pointer event just fired
     const now = Date.now();
     if (e.type === 'pointerdown') {
       drawInputSourceRef.current = 'pointer';
@@ -768,7 +757,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
       const currentStart = rangeExportStartRef.current;
       if (!currentStart) {
-        // First point clicked
+
         const startPoint: RangeExportPoint = {
           time: nearest.bar.time,
           x: nearest.x,
@@ -782,8 +771,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         pointerDownPtRef.current = pt;
         isSelectingRangeRef.current = true;
       } else {
-        // Second point clicked
-        // Enforce that ending bar CANNOT be the same bar as the starting bar
+
         if (nearest.index === currentStart.barIndex) {
           return;
         }
@@ -886,7 +874,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           const dist = Math.hypot(pt.x - pointerDownPtRef.current.x, pt.y - pointerDownPtRef.current.y);
           const nearest = findNearestBar(pt.x, pt.time);
           if (nearest && nearest.index !== currentStart.barIndex && dist > 15) {
-            // Drag-and-release completed
+
             const endPoint: RangeExportPoint = {
               time: nearest.bar.time,
               x: nearest.x,
@@ -1015,7 +1003,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     }
   }, [inlineEditorSessionKey]);
 
-  // Capture mouse release even if released outside the SVG canvas
   useEffect(() => {
     if (!isDrawing) return;
 
@@ -1185,7 +1172,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             ],
           };
         } else if (anchorIndex === 2) {
-          // Corner (x1, y2)
+
           return {
             ...initialDrawing,
             points: [
@@ -1200,7 +1187,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             ],
           };
         } else {
-          // Corner (x2, y1)
+
           return {
             ...initialDrawing,
             points: [
@@ -1253,7 +1240,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             },
           };
         } else if (anchorIndex === 0) {
-          // Entry handle
+
           const newEntryTime = safeTime(c0.x + deltaX, p0.time);
           const newEntryPrice = safePrice(c0.y + deltaY, p0.price);
           const targetPrice = p1 ? p1.price : (initialDrawing.properties?.targetPrice ?? newEntryPrice * 1.01);
@@ -1276,7 +1263,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             },
           };
         } else if (anchorIndex === 1) {
-          // Target handle: only update price, keep time unchanged
+
           const preservedTime = p1 ? p1.time : p0.time;
           const preservedStopTime = p2 ? p2.time : preservedTime;
           const newTargetPrice = safePrice(c1.y + deltaY, p1 ? p1.price : p0.price * 1.01);
@@ -1301,7 +1288,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             },
           };
         } else if (anchorIndex === 2) {
-          // Stop handle: only update price, keep time unchanged
+
           const preservedTargetTime = p1 ? p1.time : p0.time;
           const preservedStopTime = p2 ? p2.time : preservedTargetTime;
           const newStopPrice = safePrice(c2.y + deltaY, p2 ? p2.price : p0.price * 0.99);
@@ -1326,7 +1313,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             },
           };
         } else {
-          // Duration handle (anchorIndex === 3): enforce minimum width and never cross startX
+
           const clampedEndX = Math.max(c0.x + MIN_POSITION_WIDTH, c1.x + deltaX);
           const rawEndTime = safeTime(clampedEndX, p1 ? p1.time : p0.time);
           const newEndTime = Math.max(p0.time, rawEndTime);
@@ -1429,7 +1416,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         (e.currentTarget as Element)?.setPointerCapture?.((e as any).pointerId);
       } catch {}
 
-      // Prevent double-triggering when browser fires both pointerdown and mousedown
       if (e.type === 'mousedown' && activeDragRef.current?.drawingId === drawing.id) {
         return;
       }
@@ -1552,7 +1538,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       }
       onSelectDrawingRef.current?.(activeDrag.drawingId);
     } else {
-      // Movement < 4px (a click / tap)
+
       onSelectDrawingRef.current?.(activeDrag.drawingId);
       if (activeDrag.isText && activeDrag.initialDrawing.points.length >= 1) {
         const pt0 = activeDrag.initialDrawing.points[0];
@@ -1668,12 +1654,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         }
       }}
     >
-      {/* Inline Text Editor popup for new text notes or double-click edits */}
+      
       {inlineTextEditor && (() => {
         const pos = getEditorPosition(inlineTextEditor.x, inlineTextEditor.y);
         return (
           <>
-            {/* Click-outside backdrop */}
+            
             <div
               data-testid="inline-text-editor-backdrop"
               className="absolute inset-0 z-40 bg-black/5 pointer-events-auto cursor-default"
@@ -1779,7 +1765,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         onTouchEnd={handlePointerUp}
         onTouchCancel={handlePointerCancel}
       >
-        {/* Render committed drawings */}
+        
         {drawings
           .filter((drawing) => {
             const explicitCreatedTime = (drawing as any).createdTime;
@@ -2012,7 +1998,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                     </g>
                   );
                 })}
-                {/* Anchor handles when selected */}
+                
                 {isSelected && (
                   <>
                     <g
@@ -2148,7 +2134,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 }
                 className={`select-none ${inlineGroupInteractionClass}`}
               >
-                {/* Transparent hit target bounding box for smooth dragging/clicking without visible card */}
+                
                 <rect
                   x={x - 4}
                   y={y - 16}
@@ -2159,7 +2145,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   className={inlineShapeCursorClass}
                   data-testid={`drawing-text-card-${effectiveDrawing.id}`}
                 />
-                {/* Pure text element: clean without anchor dot, leader line, or border box */}
+                
                 <text
                   x={x}
                   y={y}
@@ -2256,7 +2242,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 >
                   {ticks} Ticks
                 </text>
-                {/* Anchor handles when selected */}
+                
                 {isSelected && (
                   <>
                     <g
@@ -2316,7 +2302,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           return null;
         })}
 
-        {/* Live drafting preview during creation */}
+        
         {isDrawing && draft && (
           <g className="drawing-draft opacity-80 pointer-events-none">
             {activeTool === 'trendline' && (
@@ -2400,7 +2386,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           </g>
         )}
 
-        {/* Interactive Range Export Crosshair & Highlight Preview */}
+        
         {activeTool === 'range-export' && rangeExportHover && (() => {
           const hoverX = timeToCoordinate(rangeExportHover.time) ?? rangeExportHover.x;
           const hoverY = rangeExportHover.y ?? 200;
@@ -2419,10 +2405,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           const priceBadgeX = Math.max(badgeWidth / 2 + 10, containerWidth - badgeWidth / 2 - 4);
 
           if (!currentStart) {
-            // State 1: Hovering before first click -> show active crosshair + Bar Number badge
+
             return (
               <g className="range-export-crosshair" pointerEvents="none">
-                {/* Vertical dashed line */}
+                
                 <line
                   x1={hoverX}
                   y1={0}
@@ -2432,7 +2418,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   strokeWidth={1.5}
                   strokeDasharray="3,3"
                 />
-                {/* Horizontal dashed line */}
+                
                 <line
                   x1={0}
                   y1={hoverY}
@@ -2443,7 +2429,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   strokeDasharray="3,3"
                   opacity={0.6}
                 />
-                {/* Price badge on horizontal crosshair */}
+                
                 <g transform={`translate(${priceBadgeX}, ${hoverY})`}>
                   <rect
                     x={-badgeWidth / 2}
@@ -2468,7 +2454,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                     {priceStr}
                   </text>
                 </g>
-                {/* Snapped Bar index badge */}
+                
                 <g transform={`translate(${hoverX}, ${Math.max(24, Math.min(hoverY - 18, 520))})`}>
                   <rect
                     x={-42}
@@ -2496,7 +2482,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             );
           }
 
-          // State 2: First point selected, hovering to second point
           const startX = timeToCoordinate(currentStart.time) ?? currentStart.x;
           const leftX = Math.min(startX, hoverX);
           const width = Math.max(2, Math.abs(hoverX - startX));
@@ -2518,13 +2503,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 strokeWidth={1.5}
                 strokeDasharray="4,4"
               />
-              {/* Start anchor line */}
+              
               <line x1={startX} y1={0} x2={startX} y2="100%" stroke="#2962ff" strokeWidth={2} />
-              {/* Current hover crosshair lines */}
+              
               <line x1={hoverX} y1={0} x2={hoverX} y2="100%" stroke="#2962ff" strokeWidth={1.5} strokeDasharray="3,3" />
               <line x1={0} y1={hoverY} x2="100%" y2={hoverY} stroke="#2962ff" strokeWidth={1} strokeDasharray="3,3" opacity={0.6} />
 
-              {/* Price badge on horizontal crosshair */}
+              
               <g transform={`translate(${priceBadgeX}, ${hoverY})`}>
                 <rect
                   x={-badgeWidth / 2}
@@ -2550,7 +2535,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 </text>
               </g>
 
-              {/* Start Bar badge */}
+              
               <g transform={`translate(${startX}, 20)`}>
                 <rect x={-36} y={-10} width={72} height={20} rx={3} fill="#2962ff" />
                 <text x={0} y={4} fill="#ffffff" fontSize={10} fontWeight="bold" textAnchor="middle">
@@ -2558,7 +2543,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 </text>
               </g>
 
-              {/* Hover Bar badge */}
+              
               <g transform={`translate(${hoverX}, ${Math.max(24, Math.min(hoverY - 18, 520))})`}>
                 <rect x={-36} y={-10} width={72} height={20} rx={3} fill="#1e222d" stroke="#2962ff" strokeWidth={1} />
                 <text x={0} y={4} fill="#2962ff" fontSize={10} fontWeight="bold" textAnchor="middle">
@@ -2566,7 +2551,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 </text>
               </g>
 
-              {/* Selection summary tag */}
+              
               <g transform={`translate(${tagX}, ${tagY})`}>
                 <rect
                   x={-75}
@@ -2594,7 +2579,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           );
         })()}
 
-        {/* MT5-style Middle-Mouse Temporary Dashed Measurement Ruler */}
+        
         {middleRuler && (() => {
           const { start, current } = middleRuler;
           const decimals = getSymbolDecimals(symbol);

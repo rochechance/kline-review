@@ -18,18 +18,16 @@ export function useReplayKeyboard(options: UseReplayKeyboardOptions = {}) {
     if (!enabled) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Don't intercept browser/OS shortcuts with Ctrl, Meta, or Alt modifiers
+
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
 
-      // Don't intercept when trade tag classification modal is open
       const tradingState = tradingStore.getState();
       if (tradingState.isTagModalOpen) {
         return;
       }
 
-      // Don't intercept shortcuts when typing in text inputs or textareas
       const target = event.target as HTMLElement | null;
       const isTextInput =
         target &&
@@ -53,7 +51,6 @@ export function useReplayKeyboard(options: UseReplayKeyboardOptions = {}) {
         return;
       }
 
-      // Blur buttons or selects only when an actual replay shortcut is pressed
       if (target && (target.tagName === 'BUTTON' || target.tagName === 'SELECT')) {
         target.blur?.();
       }

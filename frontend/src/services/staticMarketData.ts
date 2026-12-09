@@ -91,9 +91,6 @@ function normalizeTimestamp(raw: unknown): number {
   return Math.floor(num);
 }
 
-/**
- * Decode an ArrayBuffer of a 5m OHLCV Parquet file into sorted ascending ColumnarKlines.
- */
 export async function decodeParquetBuffer(arrayBuffer: ArrayBuffer | Uint8Array): Promise<ColumnarKlines> {
   const fileBuffer: ArrayBuffer =
     arrayBuffer instanceof ArrayBuffer
@@ -159,7 +156,6 @@ export async function decodeParquetBuffer(arrayBuffer: ArrayBuffer | Uint8Array)
     return { t, o, h, l, c, v };
   }
 
-  // Sort ascending and deduplicate keeping last row per timestamp
   const indices = Array.from({ length: t.length }, (_, idx) => idx);
   indices.sort((a, b) => (t[a] !== t[b] ? t[a] - t[b] : a - b));
 
@@ -193,7 +189,6 @@ export async function decodeParquetBuffer(arrayBuffer: ArrayBuffer | Uint8Array)
   return { t: outT, o: outO, h: outH, l: outL, c: outC, v: outV };
 }
 
-/** First index i where arr[i] >= target (arr must be sorted ascending). */
 function lowerBound(arr: number[], target: number): number {
   let lo = 0;
   let hi = arr.length;
@@ -205,7 +200,6 @@ function lowerBound(arr: number[], target: number): number {
   return lo;
 }
 
-/** First index i where arr[i] > target (arr must be sorted ascending). */
 function upperBound(arr: number[], target: number): number {
   let lo = 0;
   let hi = arr.length;
@@ -222,10 +216,6 @@ function bucketOf(ts: number, bucketSeconds: number): number {
   return rem >= 0 ? ts - rem : ts - (rem + bucketSeconds);
 }
 
-/**
- * Resample a contiguous slice [startIdx, endIdx) of sorted 5m ColumnarKlines
- * into target bucketSeconds using epoch-aligned OHLCV aggregation.
- */
 export function resampleColumnarSlice(
   data: ColumnarKlines,
   bucketSeconds: number,
@@ -386,9 +376,6 @@ async function loadSymbolData(rawSymbol: string): Promise<{ meta: SymbolInfo; da
   return { meta, data };
 }
 
-/**
- * Query columnar OHLCV klines from cached Parquet data, matching /api/klines semantics.
- */
 export function queryColumnarFromBars(
   data: ColumnarKlines,
   tf: string,
@@ -418,7 +405,7 @@ export function queryColumnarFromBars(
   const cursorBucket = bucketOf(effCursor, bucketSeconds);
 
   if (direction === 'before') {
-    // Anti-lookahead: include only base bars with ts <= effCursor
+
     const endIdx = upperBound(data.t, effCursor);
     if (endIdx <= 0) {
       return { t: [], o: [], h: [], l: [], c: [], v: [] };
@@ -436,7 +423,6 @@ export function queryColumnarFromBars(
       };
     }
 
-    // Aggregate backwards until `effLimit` distinct buckets are collected
     const revT: number[] = [];
     const revO: number[] = [];
     const revH: number[] = [];
@@ -468,7 +454,7 @@ export function queryColumnarFromBars(
           }
         }
         currentBucket = b;
-        // Walking backwards: first seen is latest (close), last seen is earliest (open)
+
         curC = data.c[i];
         curO = data.o[i];
         curH = data.h[i];
@@ -501,7 +487,6 @@ export function queryColumnarFromBars(
     return { t: revT, o: revO, h: revH, l: revL, c: revC, v: revV };
   }
 
-  // direction === 'after'
   const nextBucketTs = cursorBucket + bucketSeconds;
   let nextStartTs = nextBucketTs;
   if (effCursor < nextBucketTs - 1) {

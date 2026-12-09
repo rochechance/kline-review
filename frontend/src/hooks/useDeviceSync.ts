@@ -105,7 +105,6 @@ export function useDeviceSync(options: UseDeviceSyncOptions = {}): UseDeviceSync
         }
       }
 
-      // Fallback via HTTP POST if WebSocket is connecting or interrupted
       fetch('/api/sync/state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -238,7 +237,6 @@ export function useDeviceSync(options: UseDeviceSyncOptions = {}): UseDeviceSync
           try {
             ws.close();
           } catch {
-            // ignore
           }
         };
       } catch (err) {
@@ -262,7 +260,6 @@ export function useDeviceSync(options: UseDeviceSyncOptions = {}): UseDeviceSync
 
     connectWebSocket();
 
-    // Re-check state and reconnect immediately when iPad or mobile phone wakes up
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
@@ -304,7 +301,6 @@ export function useDeviceSync(options: UseDeviceSyncOptions = {}): UseDeviceSync
         try {
           wsRef.current.close();
         } catch {
-          // ignore
         }
         wsRef.current = null;
       }

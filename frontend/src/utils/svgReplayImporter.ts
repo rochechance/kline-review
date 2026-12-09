@@ -20,14 +20,9 @@ export interface SvgReplayData {
   replayWindow?: SvgReplayWindow;
 }
 
-/**
- * Extracts and parses embedded lossless replay data from an A4 Trade Review SVG.
- * Supports both CDATA and standard inner text formats.
- */
 export function parseSvgReplayData(svgContent: string): SvgReplayData | null {
   if (!svgContent || typeof svgContent !== 'string') return null;
 
-  // Regex to extract JSON content inside <script id="trade-replay-data">
   const cdataMatch =
     svgContent.match(/<script[^>]*id=["']trade-replay-data["'][^>]*>\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*<\/script>/i) ||
     svgContent.match(/<script[^>]*id=["']trade-replay-data["'][^>]*>([\s\S]*?)<\/script>/i);
@@ -76,7 +71,6 @@ export function parseSvgReplayData(svgContent: string): SvgReplayData | null {
       return null;
     }
 
-    // Ensure sorted chronologically
     reconstructedBars.sort((a, b) => a.time - b.time);
 
     let replayWindow: SvgReplayWindow | undefined;

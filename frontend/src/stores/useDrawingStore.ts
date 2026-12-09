@@ -219,7 +219,6 @@ export function createDrawingStore(initialDrawings: DrawingItem[] = []): Drawing
       const nextHistory = [...state.history];
       const previousDrawings = nextHistory.pop() || [];
 
-      // Check if selected drawing still exists in restored drawings
       const selectedId = state.selectedDrawingId || state.selectedId;
       const keepSelected = selectedId ? previousDrawings.some((d) => d.id === selectedId) : false;
 
@@ -302,7 +301,6 @@ export function useDrawingStore<T = DrawingState>(
   );
 }
 
-// Convenience bindings on useDrawingStore
 useDrawingStore.getState = drawingStore.getState;
 useDrawingStore.setState = drawingStore.setState;
 useDrawingStore.subscribe = drawingStore.subscribe;

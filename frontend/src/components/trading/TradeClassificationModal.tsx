@@ -58,7 +58,6 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
   const [customTags, setCustomTags] = useState<string[]>([]);
   const [inputCustomTag, setInputCustomTag] = useState<string>('');
 
-  // Sync state whenever activeTrade or modal open state changes
   useEffect(() => {
     if (isModalOpen && activeTrade) {
       const rawTags = activeTrade.tags && activeTrade.tags.length > 0
@@ -74,7 +73,6 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
       );
       setSelectedTags(initialTags);
 
-      // Extract any custom tags not in preset list (case-insensitive)
       const nonPreset = initialTags.filter(
         (t) => !PRESET_TRADE_TAGS.some((p) => p.toLowerCase() === t.toLowerCase())
       );
@@ -87,7 +85,6 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
     }
   }, [activeTrade, isModalOpen]);
 
-  // Bind Escape key and block global replay hotkeys while modal is open
   useEffect(() => {
     if (!isModalOpen || !activeTrade) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -213,7 +210,7 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
       aria-labelledby="tag-modal-title"
     >
       <div className="bg-white dark:bg-[#1e222d] border border-[#e0e3eb] dark:border-[#363a45] rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col text-[#131722] dark:text-[#d1d4dc] transition-all">
-        {/* Header */}
+        
         <div className="px-5 py-3.5 border-b border-[#e0e3eb] dark:border-[#363a45] flex items-center justify-between bg-[#f8f9fd] dark:bg-[#2a2e39]/50">
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-lg bg-[#2962ff]/10 text-[#2962ff]">
@@ -240,7 +237,7 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
           </button>
         </div>
 
-        {/* Trade Summary Card */}
+        
         <div className="p-4 border-b border-[#f0f3fa] dark:border-[#2a2e39] bg-white dark:bg-[#1e222d]">
           <div className="flex items-center justify-between p-3 rounded-lg bg-[#f8f9fd] dark:bg-[#2a2e39]/40 border border-[#e0e3eb] dark:border-[#363a45]/60 text-xs">
             <div className="flex items-center gap-2">
@@ -283,9 +280,9 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
           </div>
         </div>
 
-        {/* Tag Selection Content */}
+        
         <div className="p-5 flex flex-col gap-4">
-          {/* Preset Tags Pills */}
+          
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-semibold text-[#131722] dark:text-[#d1d4dc]">
@@ -325,7 +322,7 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
             </div>
           </div>
 
-          {/* Custom Tags Section */}
+          
           <div className="pt-2 border-t border-[#f0f3fa] dark:border-[#2a2e39]">
             <label className="text-xs font-semibold text-[#131722] dark:text-[#d1d4dc] block mb-2">
               自定义标签
@@ -358,7 +355,7 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
               </button>
             </div>
 
-            {/* Added custom tags pills */}
+            
             {customTags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2.5">
                 {customTags.map((tag) => {
@@ -384,7 +381,7 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
             )}
           </div>
 
-          {/* Active selection preview */}
+          
           {selectedTags.length > 0 && (
             <div className="p-2.5 rounded-lg bg-[#eef3fd] dark:bg-[#2962ff]/10 border border-[#2962ff]/20 text-xs flex items-center gap-2">
               <span className="text-[#2962ff] font-bold">已选:</span>
@@ -402,7 +399,7 @@ export const TradeClassificationModal: React.FC<TradeClassificationModalProps> =
           )}
         </div>
 
-        {/* Footer Actions */}
+        
         <div className="px-5 py-3 border-t border-[#e0e3eb] dark:border-[#363a45] bg-[#f8f9fd] dark:bg-[#2a2e39]/50 flex items-center justify-between">
           <button
             type="button"

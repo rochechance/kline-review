@@ -83,11 +83,6 @@ function pickInitialSymbolAndResolution(
   return { symbol: chosen.symbol, resolution: res };
 }
 
-/**
- * Find the cutIndex (1-based count of visible bars) for the last COMPLETED bar
- * whose close time (bar.time + targetResSec) <= cursorEndTime.
- * Guarantees zero future lookahead leakage when switching timeframes during replay.
- */
 function findAntiLookaheadCutIndex(bars: BarData[], targetResolution: string, cursorEndTime: number): number {
   if (bars.length === 0) return 0;
   const resSec = getResolutionSeconds(targetResolution);
@@ -194,7 +189,6 @@ export const App: React.FC = () => {
         return saved;
       }
     } catch {
-      // localStorage may fail
     }
     return 'all';
   });
@@ -220,7 +214,6 @@ export const App: React.FC = () => {
         return saved;
       }
     } catch {
-      // localStorage may fail in restricted/SSR environments
     }
     return 'light';
   });
@@ -231,7 +224,6 @@ export const App: React.FC = () => {
       try {
         localStorage.setItem('tv-replay-theme', next);
       } catch {
-        // localStorage may fail
       }
       return next;
     });
@@ -650,7 +642,6 @@ export const App: React.FC = () => {
     try {
       localStorage.setItem('tv-replay-auto-jump-exit', String(next));
     } catch {
-      // localStorage may fail
     }
     if (!next) {
       fastForwardRunIdRef.current += 1;
@@ -693,7 +684,6 @@ export const App: React.FC = () => {
     try {
       localStorage.setItem('tv-replay-auto-random-after-trade', String(next));
     } catch {
-      // localStorage may fail
     }
     showImportToast(
       next ? '🎲 已开启：平仓后自动随机新 K 线' : '已关闭：平仓后自动随机新 K 线',
@@ -710,7 +700,6 @@ export const App: React.FC = () => {
     try {
       localStorage.setItem('tv-replay-symbol-gap-filter', next);
     } catch {
-      // localStorage may fail
     }
     const toastMsg =
       next === 'continuous'
@@ -726,7 +715,6 @@ export const App: React.FC = () => {
     }
   }, [showImportToast]);
 
-  // Fetch available symbols/instruments + initial sync state and hydrate persisted trades on mount
   useEffect(() => {
     let cancelled = false;
     tradingStore.hydrateFromBackend();
@@ -789,7 +777,6 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Re-hydrate trades from backend when tab becomes visible or regains focus
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const handleVisibility = () => {
@@ -808,7 +795,6 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Load bar data from backend API with fallback seed data
   useEffect(() => {
     if (!symbolsReady || !symbol) return;
 
@@ -832,10 +818,6 @@ export const App: React.FC = () => {
       prevLoaded.symbol === symbol &&
       prevLoaded.resolution !== resolution;
 
-    // Anti-lookahead timeframe switch anchor:
-    // - Never add prevResSec to curBar.time (which leaks the next un-replayed sub-bar under ts <= cursor_ts)
-    // - When switching to a higher TF mid-bucket, align to bucketStart - 1 so only completed higher-TF bars
-    //   appear in `before` and `after` resumes cleanly at `bucketStart` without skipping the rest of the bucket.
     let anchorEndTime: number | null = null;
     let targetCursorTs: number | undefined = undefined;
     if (isSameSymbolResolutionSwitch && replayStore.getState().isReplayActive) {
@@ -881,8 +863,8 @@ export const App: React.FC = () => {
           (s) => s.symbol === cleanSymbol || s.symbol === symbol || s.symbol.startsWith(cleanSymbol)
         );
         const resSec = getResolutionSeconds(resolution);
-        const minTs = symInfo?.min_ts ?? 1577836800; // 2020-01-01
-        const maxTs = symInfo?.max_ts ?? 1794441300; // 2026-11-21
+        const minTs = symInfo?.min_ts ?? 1577836800;
+        const maxTs = symInfo?.max_ts ?? 1794441300;
         const earliest = minTs + 201 * resSec;
         const latest = Math.max(earliest, maxTs - 1000 * resSec);
         if (latest > earliest) {
@@ -946,13 +928,13 @@ export const App: React.FC = () => {
                 let initialCut: number;
 
                 if (isSameSymbolResolutionSwitch && anchorEndTime !== null) {
-                  // Anchor to the last fully completed bar at or before the previous replay cursor
+
                   const alignedCut = findAntiLookaheadCutIndex(data, resolution, anchorEndTime);
                   const startIdx = Math.max(0, alignedCut - 201);
                   sessionBars = data.slice(startIdx);
                   initialCut = alignedCut - startIdx;
                 } else if (data.length >= 201) {
-                  // Left side renders at most 200 bars, starting from bar 201
+
                   const minStartBar = 201;
                   const maxTarget = Math.max(minStartBar, data.length - 300);
                   const randomStartBar = Math.floor(Math.random() * (maxTarget - minStartBar + 1)) + minStartBar;
@@ -1014,7 +996,6 @@ export const App: React.FC = () => {
     };
   }, [symbolsReady, symbol, resolution]);
 
-  // Subscribe to replay events to update chart canvas and synchronously drive paper trading
   useEffect(() => {
     const unsubStep = replayStore.onStep((nextBar) => {
       if (isFastForwardingRef.current) {
@@ -1026,7 +1007,6 @@ export const App: React.FC = () => {
       const snap = visible.slice(-200);
       const startBarNum = Math.max(1, currentBarNum - snap.length + 1);
 
-      // Track bars watched before opening a trade while no positions are active
       if (tradingStore.getState().positions.length === 0) {
         tradingStore.incrementBarsWatched();
       }
@@ -1108,7 +1088,6 @@ export const App: React.FC = () => {
     drawingStore.undo();
   };
 
-  // Global hotkeys: Q/W/E (Drawing tools), Alt+R (Range Export), Alt+L (Chart Type), Shift+R (Replay), Ctrl+Z / Cmd+Z (Undo), Delete / Backspace
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) {
@@ -1142,8 +1121,6 @@ export const App: React.FC = () => {
       const keyLower = (event.key ?? '').toLowerCase();
       const code = event.code;
 
-      // Single-key drawing tool shortcuts: Q (Trendline), W (Horizontal Ray), E (Fibonacci)
-      // Quick trading shortcuts: B (Quick Buy), S (Quick Sell), X (Quick Skip / Pass)
       if (
         !tradingState.isDrawerOpen &&
         !event.altKey &&
@@ -1183,7 +1160,6 @@ export const App: React.FC = () => {
         }
       }
 
-      // Hotkeys Alt+R for range export and Alt+L for chart type toggle
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
         if (code === 'KeyR' || keyLower === 'r') {
           event.preventDefault();
@@ -1197,12 +1173,10 @@ export const App: React.FC = () => {
         }
       }
 
-      // Escape to cancel active drawing or range selection and return to 'crosshair'
       if (event.key === 'Escape') {
         setActiveTool((prev) => (prev !== 'crosshair' ? 'crosshair' : prev));
       }
 
-      // Hotkey Shift + R to toggle replay mode (ignoring Ctrl/Meta/Alt combos like Ctrl+Shift+R)
       if (
         !event.ctrlKey &&
         !event.metaKey &&
@@ -1215,7 +1189,6 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Hotkey Ctrl+Z or Cmd+Z to undo drawing
       if (
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
@@ -1227,7 +1200,6 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Hotkey Delete or Backspace to delete selected drawing
       if (
         (event.key === 'Delete' || event.key === 'Backspace') &&
         !event.ctrlKey &&
@@ -1263,7 +1235,6 @@ export const App: React.FC = () => {
     [isReplayActive, replayState.allBars, replayState.currentIndex, authoritativeBars]
   );
 
-  // Determine current candle & quotes
   const currentBar = isReplayActive
     ? (replayState.currentIndex >= 0 ? replayState.allBars[replayState.currentIndex] ?? null : null)
     : authoritativeBars.length > 0
@@ -1356,7 +1327,6 @@ export const App: React.FC = () => {
                 navigator.vibrate(50);
               }
             } catch {
-              // Ignore vibrate errors
             }
             setContextMenuPoint({
               x,
@@ -1386,7 +1356,6 @@ export const App: React.FC = () => {
         clearButtonLongPressTimer();
       }
 
-      // Smooth chart panning when dragging horizontally across the right virtual button strip
       if (lastButtonXRef.current !== null && chartParamsRef.current?.chart) {
         const deltaX = touch.clientX - lastButtonXRef.current;
         if (Math.abs(touch.clientX - (buttonTouchStartRef.current?.clientX ?? touch.clientX)) > 8) {
@@ -1397,7 +1366,6 @@ export const App: React.FC = () => {
             const barSpacing = chart.timeScale().options().barSpacing || 6;
             chart.timeScale().scrollToPosition(currentPos + deltaX / barSpacing, false);
           } catch {
-            // ignore
           }
         }
         lastButtonXRef.current = touch.clientX;
@@ -1429,7 +1397,6 @@ export const App: React.FC = () => {
 
   const recentBarsSnapshot = useMemo(() => visibleBars.slice(-200), [visibleBars]);
 
-  // SVG Replay Drag & Drop and Importer hook
   const { handleDragOver, handleDrop } = useSvgReplayDrop({
     setBars,
     setChartBars,
@@ -1468,7 +1435,6 @@ export const App: React.FC = () => {
           setAvailableSymbols(eligibleFetched.map((s) => s.symbol));
         }
       } catch {
-        // Fallback to availableSymbols / current symbol below
       }
     }
 
@@ -1522,9 +1488,6 @@ export const App: React.FC = () => {
       targetCursorTs = raw - (raw % resSec) + resSec - 1;
     }
 
-    // For intraday timeframes, align the random cursor to the 6th bar of a trading day
-    // (counting bar #1 right after a cross-day/session gap, or at 00:00 UTC for 24/7 markets)
-    // so users never land right before an overnight gap at the end of a session.
     if (targetCursorTs !== undefined && resSec < 86400) {
       try {
         const lookbackLimit = resSec <= 60 ? 1500 : 500;
@@ -1538,11 +1501,9 @@ export const App: React.FC = () => {
           targetCursorTs = sixthBarTs;
         }
       } catch {
-        // Fall back to unaligned targetCursorTs if alignment prefetch fails
       }
     }
 
-    // Reset pending orders, active positions, and watched bars for fresh practice session
     tradingStore.setState({
       orders: [],
       positions: [],
@@ -1550,7 +1511,6 @@ export const App: React.FC = () => {
     });
     drawingStore.reset();
 
-    // Reset pan & vertical scale so old offsets/coordinates don't leave the new candles off-screen
     chartParamsRef.current?.resetPan?.();
     chartParamsRef.current?.resetVerticalScale?.();
 
@@ -1634,7 +1594,6 @@ export const App: React.FC = () => {
       const validPrice = roundToSymbolTick(targetPrice, activeContract);
       const isBuy = side === 'buy';
 
-      // Default risk distance: 1% of price (at least 25 ticks)
       const riskDist = Math.max(tickSize * 25, validPrice * 0.01);
       const sl = roundToSymbolTick(isBuy ? validPrice - riskDist : validPrice + riskDist, activeContract);
       const tp = roundToSymbolTick(isBuy ? validPrice + 2 * riskDist : validPrice - 2 * riskDist, activeContract);
@@ -1811,7 +1770,7 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Core Chart Canvas */}
+        
         <ChartContainer
           bars={chartBars}
           symbol={activeSymbol}
@@ -1828,7 +1787,7 @@ export const App: React.FC = () => {
           autoFitOnDataChange={false}
         />
 
-        {/* SVG Drawing Layer */}
+        
         <DrawingOverlay
           drawings={drawings}
           activeTool={isJumpMode ? 'crosshair' : activeTool}
@@ -1851,7 +1810,7 @@ export const App: React.FC = () => {
           chart={chartParams?.chart ?? chartParamsRef.current?.chart ?? null}
         />
 
-        {/* On-Chart Active Order & Position Lines with Dragging & Quick Trading (z-20 above DrawingOverlay) */}
+        
         <ChartTradingOverlay
           priceToCoordinate={stablePriceToCoordinate}
           coordinateToPrice={stableCoordinateToPrice}
@@ -1866,17 +1825,17 @@ export const App: React.FC = () => {
           onClearContextMenu={handleClearContextMenu}
         />
 
-        {/* Trade Classification Tag Modal (Triggered on Next Bar after trade close) */}
+        
         <Suspense fallback={null}>
           <TradeClassificationModal theme={theme} autoRandomAfterTrade={autoRandomAfterTrade} />
         </Suspense>
 
-        {/* Invisible 15% Right Touch / Click Areas for Previous / Next Bar (Upper 50% = Prev, Lower 50% = Next) */}
+        
         <div
           data-testid="virtual-step-controls"
           className="absolute right-0 top-0 w-[15%] h-full z-20 pointer-events-none flex flex-col select-none"
         >
-          {/* Upper 50%: Previous Bar (上一根) */}
+          
           <button
             type="button"
             data-testid="virtual-step-backward"
@@ -1908,7 +1867,7 @@ export const App: React.FC = () => {
             title="上一根 (Previous Bar / ArrowLeft)"
             aria-label="Previous Bar"
           />
-          {/* Lower 50%: Next Bar (下一根) */}
+          
           <button
             type="button"
             data-testid="virtual-step-forward"

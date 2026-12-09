@@ -31,7 +31,6 @@ export class ErrorBoundary extends Component<Props, State> {
     try {
       localStorage.removeItem('tv-replay-theme');
     } catch {
-      // ignore
     }
     this.setState({ hasError: false, error: null });
   };

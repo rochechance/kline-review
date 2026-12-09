@@ -1,4 +1,5 @@
 import React from 'react';
+import { useToolDrag, type DragStart } from './shared';
 
 export interface RectangleBoxProps {
   id: string;
@@ -13,11 +14,7 @@ export interface RectangleBoxProps {
   interactive?: boolean;
   draggable?: boolean;
   onSelect?: () => void;
-  onDragStart?: (
-    e: React.PointerEvent | React.MouseEvent,
-    mode: 'move-whole' | 'move-anchor',
-    anchorIndex?: number
-  ) => void;
+  onDragStart?: DragStart;
   dataTestId?: string;
 }
 
@@ -37,42 +34,14 @@ export const RectangleBox: React.FC<RectangleBoxProps> = ({
   onDragStart,
   dataTestId,
 }) => {
-  const isDraggable = interactive && (draggable ?? true);
-  const bodyCursorClass = interactive ? (isDraggable ? 'cursor-move' : 'cursor-pointer') : undefined;
+  const { isDraggable, bodyCursorClass, handleBodyPointerDown, handleBodyMouseDown, handleAnchorPointerDown, handleAnchorMouseDown } =
+    useToolDrag(interactive, draggable, onDragStart);
   const rx = Math.min(x1, x2);
   const ry = Math.min(y1, y2);
   const rw = Math.max(Math.abs(x2 - x1), 1);
   const rh = Math.max(Math.abs(y2 - y1), 1);
 
-  const handleBodyPointerDown = (e: React.PointerEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
 
-  const handleBodyMouseDown = (e: React.MouseEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleAnchorPointerDown = (e: React.PointerEvent, anchorIndex: number) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', anchorIndex);
-  };
-
-  const handleAnchorMouseDown = (e: React.MouseEvent, anchorIndex: number) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', anchorIndex);
-  };
-
-  // 4 corners:
-  // 0: (x1, y1) [point 0]
-  // 1: (x2, y2) [point 1]
-  // 2: (x1, y2)
-  // 3: (x2, y1)
   const anchors = [
     { x: x1, y: y1, idx: 0, cursor: 'cursor-nwse-resize' },
     { x: x2, y: y2, idx: 1, cursor: 'cursor-nwse-resize' },
@@ -111,7 +80,7 @@ export const RectangleBox: React.FC<RectangleBoxProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Anchor handles when selected */}
+      
       {selected &&
         anchors.map(({ x, y, idx, cursor }) => (
           <g

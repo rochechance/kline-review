@@ -38,7 +38,7 @@ export interface ChartTradingOverlayProps {
 
 interface DraggingState {
   type: 'order' | 'order-tp' | 'order-sl' | 'pos-tp' | 'pos-sl';
-  id: string; // orderId or positionId
+  id: string;
   startY: number;
   currentY: number;
   originalPrice: number;
@@ -135,11 +135,9 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
   const calculateRiskUnits = useTradingStore((state) => state.calculateRiskUnits);
   const calculateRiskDetails = useTradingStore((state) => state.calculateRiskDetails);
 
-  // Filter orders and positions to only those matching the active chart symbol
   const visibleOrders = orders.filter((o) => symbolsMatch(o.symbol, symbol));
   const visiblePositions = positions.filter((p) => symbolsMatch(p.symbol, symbol));
 
-  // Dragging state for interactive lines
   const [dragging, setDragging] = useState<DraggingState | null>(null);
   const [openRiskPickerOrderId, setOpenRiskPickerOrderId] = useState<string | null>(null);
 
@@ -168,12 +166,10 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
     };
   }, [openRiskPickerOrderId]);
 
-  // Re-project order/position Y coordinates in lockstep with Lightweight Charts canvas paints
   useChartRenderSync(chart, containerRef);
 
   const roundTick = useCallback((p: number) => roundToSymbolTick(p, symbol), [symbol]);
 
-  // Enhanced priceToCoordinate with linear extrapolation when price is near or off edges
   const safePriceToCoordinate = useCallback(
     (price: number): number | null => {
       if (!Number.isFinite(price)) return null;
@@ -199,7 +195,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
     [priceToCoordinate, coordinateToPrice]
   );
 
-  // Direct 3-line order execution on right click or long press (Entry, Stop Loss, Take Profit)
   const handleDirectOrder = useCallback(
     (targetPrice: number) => {
       if (!targetPrice || targetPrice <= 0) return;
@@ -216,14 +211,13 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
 
       const tickSize = getSymbolTickSize(symbol);
       const diff = Math.abs(validPrice - currentPrice);
-      // Fallback reasonable SL distance: between 25-50 ticks or ~0.3%-0.5% of price
+
       const defaultDist = Math.max(tickSize * 25, validPrice * 0.0035);
       const fallbackSlDist = Math.min(Math.max(diff > 0 ? diff * 0.6 : defaultDist, defaultDist), validPrice * 0.012);
 
       let sl = roundTick(isBuy ? validPrice - fallbackSlDist : validPrice + fallbackSlDist);
       let tp = roundTick(isBuy ? validPrice + fallbackSlDist * 2 : validPrice - fallbackSlDist * 2);
 
-      // Query current viewport price boundaries to guarantee initial TP & SL are strictly within screen view
       const height =
         containerRef.current?.clientHeight ||
         (typeof window !== 'undefined' ? window.innerHeight : 600) ||
@@ -244,16 +238,13 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
           const maxUpward = Math.max(tickSize * 4, safeTop - validPrice);
           const maxDownward = Math.max(tickSize * 4, validPrice - safeBottom);
 
-          // Desired initial SL distance (~15% of visible screen span or instrument standard)
           const desiredSlDist = Math.max(
             tickSize * 25,
             Math.min(visibleSpan * 0.16, validPrice * 0.005)
           );
 
           if (isBuy) {
-            // Buy Order: Entry = validPrice, SL is below, TP is above at ~2R
-            // To guarantee TP <= safeTop: slDist <= maxUpward / 2.0
-            // To guarantee SL >= safeBottom: slDist <= maxDownward
+
             const allowedSlDist = Math.max(
               tickSize * 2,
               Math.min(desiredSlDist, maxUpward / 2.0, maxDownward)
@@ -261,9 +252,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
             sl = roundTick(Math.min(validPrice - tickSize * 2, Math.max(safeBottom, validPrice - allowedSlDist)));
             tp = roundTick(Math.max(validPrice + tickSize * 2, Math.min(safeTop, validPrice + allowedSlDist * 2)));
           } else {
-            // Sell Order: Entry = validPrice, SL is above, TP is below at ~2R
-            // To guarantee TP >= safeBottom: slDist <= maxDownward / 2.0
-            // To guarantee SL <= safeTop: slDist <= maxUpward
+
             const allowedSlDist = Math.max(
               tickSize * 2,
               Math.min(desiredSlDist, maxDownward / 2.0, maxUpward)
@@ -330,7 +319,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
     }
   }, [contextMenuPoint, onClearContextMenu]);
 
-  // Handle pointer movements for dragging interactive order/position lines
   const dragMovedRef = useRef<boolean>(false);
   const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const dragResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -496,7 +484,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
       }
 
       setDragging(null);
-      // Keep dragMovedRef true for 50ms so following click event is safely suppressed
+
       scheduleDragReset();
     };
 
@@ -527,14 +515,13 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
       className="absolute inset-0 pointer-events-none z-20 overflow-hidden select-none"
     >
 
-      {/* 3. Active Pending Orders (Exactly ONE Clean Line per Order, Freely Draggable) */}
+      
       {visibleOrders.map((order) => {
         const isThisDragging = dragging?.id === order.id && dragging.type === 'order';
         const isTpDragging = dragging?.id === order.id && dragging.type === 'order-tp';
         const isSlDragging = dragging?.id === order.id && dragging.type === 'order-sl';
         const tick = getSymbolTickSize(order.symbol || symbol);
 
-        // Calculate dynamic real-time display prices during drag
         const displayPrice =
           isThisDragging && coordinateToPrice
             ? clampOrderEntryPrice(
@@ -552,7 +539,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
             ? Number((Math.abs(order.takeProfitPrice - order.price) / Math.abs(order.price - order.stopLossPrice)).toFixed(2))
             : 2.0);
 
-        // Raw dragged price for TP or SL
         const rawDraggedPrice =
           (isTpDragging || isSlDragging) && coordinateToPrice
             ? roundTick(
@@ -561,9 +547,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               )
             : null;
 
-        // Preview side when dragging across entry:
-        // When dragging TP below entry on buy -> preview 'sell'; above entry on sell -> preview 'buy'
-        // When dragging SL above entry on buy -> preview 'sell'; below entry on sell -> preview 'buy'
         let previewSide: 'buy' | 'sell' = order.side;
         if (isTpDragging && rawDraggedPrice !== null && rawDraggedPrice !== order.price) {
           previewSide = rawDraggedPrice < order.price ? 'sell' : 'buy';
@@ -571,10 +554,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
           previewSide = rawDraggedPrice > order.price ? 'sell' : 'buy';
         }
 
-        // 拖动止损价或入场价时，止盈价（TP）严格保持固定不动（锚定关键结构位）
-        // 1. 拖动 TP 时：直接跟随鼠标调整，若穿越入场价则 SL 对称镜像预览
-        // 2. 拖动 Entry 时：SL 与 TP 均严格保持原价不动，仅实时更新入场价、仓位及盈亏比
-        // 3. 拖动 SL 时：Entry 与 TP 均严格保持原价不动（若穿越入场价翻转方向则反向镜像）
         let displaySL = order.stopLossPrice;
         let displayTP = order.takeProfitPrice;
 
@@ -591,7 +570,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
         } else if (isTpDragging && rawDraggedPrice !== null) {
           displayTP = rawDraggedPrice;
           if (previewSide !== order.side) {
-            // SL dynamically mirrors on the opposite side when flipped
+
             const dist = Math.abs(order.price - displayTP) / effectiveRR;
             displaySL = roundTick(
               previewSide === 'sell'
@@ -601,7 +580,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
           }
         }
 
-        // Calculate screen coordinates (smoothly tracks pointer during drag, clamped to displayPrice)
         const y = isThisDragging
           ? safePriceToCoordinate(displayPrice) ?? dragging.currentY
           : safePriceToCoordinate(displayPrice);
@@ -622,7 +600,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
         const isBuy = previewSide === 'buy';
         const color = isBuy ? '#2962ff' : '#f23645';
 
-        // Show real order.type at rest; preview dynamic stop/limit while dragging entry line OR if side flipped
         const marketPrice = currentPrice > 0 ? currentPrice : (order.currentMarketPrice ?? displayPrice);
         const effectiveType = (isThisDragging || previewSide !== order.side)
           ? isBuy
@@ -642,7 +619,6 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
           ? '卖突破'
           : '卖限价';
 
-        // Dollar risk & reward calculation (以损定仓：仓位随止损距离动态重算)
         const activeRiskPct = order.riskPercentage ?? riskPercentage ?? 1;
         const effectiveSLForRisk =
           displaySL ?? (order.side === 'buy' ? displayPrice * 0.99 : displayPrice * 1.01);
@@ -676,7 +652,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
 
         return (
           <React.Fragment key={order.id}>
-            {/* 1. Main Order Line (Solid line spanning full width, interactive grab strip across entire chart) */}
+            
             <div
               data-testid={`order-line-${order.id}`}
               className="absolute left-0 right-0 h-[24px] -translate-y-1/2 flex items-center pointer-events-auto cursor-ns-resize z-30 group touch-none"
@@ -707,7 +683,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               }}
               title="以损定仓 (拖动入场价，止损与止盈均保持不动)"
             >
-              {/* Solid line spanning across chart */}
+              
               <div
                 className={`w-full border-b-[1.5px] border-solid transition-all group-hover:border-b-2 group-hover:brightness-125 pointer-events-none ${
                   isThisDragging ? 'opacity-50' : 'opacity-100'
@@ -715,7 +691,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                 style={{ borderColor: color }}
               />
 
-              {/* Order Pill Badge on the LEFT side */}
+              
               <div
                 className="absolute left-[60px] flex items-center h-[24px] select-none pointer-events-auto z-30 shadow-sm cursor-ns-resize touch-none"
                 style={{ touchAction: 'none' }}
@@ -744,7 +720,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   });
                 }}
               >
-                {/* Left: Solid R:R Handle showing current Risk:Reward Ratio (no entry price display) */}
+                
                 <div
                   data-testid={`order-rr-badge-${order.id}`}
                   className="h-full px-2.5 rounded-l-[4px] flex items-center font-mono font-bold text-[11px] text-white cursor-ns-resize hover:brightness-110 transition-colors touch-none select-none"
@@ -754,7 +730,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   {formatRR(displayPrice, displaySL, displayTP, effectiveRR)}
                 </div>
 
-                {/* Right: White with border, clickable risk selector trigger OR drag handle */}
+                
                 <div className="relative h-full">
                   <div
                     role="button"
@@ -858,7 +834,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   )}
                 </div>
 
-                {/* Add TP button if not set */}
+                
                 {!order.takeProfitPrice && (
                   <button
                     type="button"
@@ -877,7 +853,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   </button>
                 )}
 
-                {/* Add SL button if not set */}
+                
                 {!order.stopLossPrice && (
                   <button
                     type="button"
@@ -895,7 +871,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   </button>
                 )}
 
-                {/* Cancel close button */}
+                
                 <button
                   type="button"
                   data-testid="order-cancel-btn"
@@ -913,7 +889,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               </div>
             </div>
 
-            {/* 2. Take Profit Line (Solid green line, tag on LEFT above line) */}
+            
             {tpY !== null && displayTP !== undefined && (
               <div
                 data-testid={`order-tp-line-${order.id}`}
@@ -964,7 +940,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               </div>
             )}
 
-            {/* 3. Stop Loss Line (Solid orange line, tag on LEFT above line) */}
+            
             {slY !== null && displaySL !== undefined && (
               <div
                 data-testid={`order-sl-line-${order.id}`}
@@ -1019,7 +995,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
         );
       })}
 
-      {/* 4. Active Positions */}
+      
       {visiblePositions.map((pos) => {
         const isLong = pos.side === 'long';
         const isPosTpDragging = dragging?.id === pos.id && dragging.type === 'pos-tp';
@@ -1073,7 +1049,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
 
         return (
           <React.Fragment key={pos.id}>
-            {/* Position Entry Line */}
+            
             <div
               className="absolute left-0 right-0 h-[24px] -translate-y-1/2 flex items-center pointer-events-none z-30 group"
               style={{ top: `${y}px` }}
@@ -1081,7 +1057,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               <div className="w-full border-b-[1.5px] border-solid border-[#2962ff] pointer-events-none" />
 
               <div className="absolute left-[60px] flex items-center h-[24px] select-none pointer-events-auto z-30 shadow-sm">
-                {/* Left: Solid Blue Badge with Price */}
+                
                 <div
                   className="h-full bg-[#2962ff] text-white px-2.5 rounded-l-[4px] flex items-center font-mono font-bold text-[11px]"
                   title={`持仓均价: ${formatPrice(pos.entryPrice, pos.symbol || symbol)}`}
@@ -1089,7 +1065,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   {formatPrice(pos.entryPrice, pos.symbol || symbol)}
                 </div>
 
-                {/* Right: Live PnL Pill */}
+                
                 <div className="h-full bg-white border-y-[1.5px] border-r-[1.5px] border-[#2962ff] px-2 flex items-center gap-1.5 text-[11px] font-mono font-bold">
                   <span className={isLong ? 'text-[#2962ff]' : 'text-[#f23645]'}>
                     {isLong ? '多头' : '空头'} {formatRiskLabel(pos.riskPercentage)}
@@ -1100,7 +1076,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   </span>
                 </div>
 
-                {/* Drag out TP button */}
+                
                 {!pos.takeProfitPrice && (
                   <button
                     type="button"
@@ -1130,7 +1106,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   </button>
                 )}
 
-                {/* Drag out SL button */}
+                
                 {!pos.stopLossPrice && (
                   <button
                     type="button"
@@ -1160,7 +1136,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
                   </button>
                 )}
 
-                {/* Close Button */}
+                
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
@@ -1185,7 +1161,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               </div>
             </div>
 
-            {/* Position TP Line */}
+            
             {tpY !== null && displayPosTP !== undefined && (
               <div
                 className="absolute left-0 right-0 h-[24px] -translate-y-1/2 flex items-center pointer-events-auto cursor-ns-resize z-30 group touch-none"
@@ -1235,7 +1211,7 @@ export const ChartTradingOverlay: React.FC<ChartTradingOverlayProps> = ({
               </div>
             )}
 
-            {/* Position SL Line */}
+            
             {slY !== null && displayPosSL !== undefined && (
               <div
                 className="absolute left-0 right-0 h-[24px] -translate-y-1/2 flex items-center pointer-events-auto cursor-ns-resize z-30 group touch-none"

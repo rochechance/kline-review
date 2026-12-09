@@ -42,7 +42,6 @@ export function isSecureEnvironment(): boolean {
   );
 }
 
-// Browser SpeechRecognition interface shims
 interface SpeechRecognitionResultItem {
   transcript: string;
   confidence: number;
@@ -97,7 +96,6 @@ function detachAndAbortRecognition(instance: SpeechRecognitionInstance | null): 
   try {
     instance.abort();
   } catch {
-    // Ignore abort error
   }
 }
 
@@ -167,7 +165,7 @@ export function useVoiceRecognition(
     if (current) {
       try {
         current.stop();
-        // Safety fallback in case the browser speech engine never fires onend
+
         clearStopTimeout();
         stopTimeoutRef.current = setTimeout(() => {
           stopTimeoutRef.current = null;
@@ -183,7 +181,7 @@ export function useVoiceRecognition(
         }, 3000);
         return fullTranscriptRef.current.trim();
       } catch {
-        // Fallback if stop() throws synchronously
+
         clearStopTimeout();
         recognitionRef.current = null;
         detachAndAbortRecognition(current);
@@ -199,7 +197,7 @@ export function useVoiceRecognition(
   }, []);
 
   const startListening = useCallback((): boolean => {
-    // Re-entrancy guard: prevent double-click from starting duplicate recognition sessions
+
     if (isStartingRef.current || isListeningRef.current) {
       return true;
     }
@@ -220,7 +218,6 @@ export function useVoiceRecognition(
     resetTranscript();
     setError(null);
 
-    // Detach handlers and abort any stale recognition instance before starting a new one
     if (recognitionRef.current) {
       const stale = recognitionRef.current;
       recognitionRef.current = null;
@@ -260,9 +257,9 @@ export function useVoiceRecognition(
         const finalClean = finalChunk.trim();
         const interimClean = interimChunk.trim();
         const combined = [finalClean, interimClean].filter(Boolean).join(' ');
-        // Always retain latest interim chunk in fullTranscriptRef so tail words are preserved
+
         fullTranscriptRef.current = combined;
-        // Keep transcript (final only) and interimTranscript strictly disjoint to avoid double-concatenation
+
         setTranscript(finalClean);
         setInterimTranscript(interimClean);
 
@@ -289,7 +286,6 @@ export function useVoiceRecognition(
         setError(errorMsg);
         optionsRef.current.onError?.(errorMsg);
 
-        // Release lock cleanly on fatal errors or if error fired before onstart
         if (
           !isListeningRef.current ||
           event.error === 'not-allowed' ||

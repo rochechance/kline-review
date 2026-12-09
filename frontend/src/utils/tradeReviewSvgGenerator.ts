@@ -39,10 +39,6 @@ function mergeUniqueSortedBars(barLists: Array<BarData[] | undefined>): BarData[
   return Array.from(byTime.values()).sort((a, b) => a.time - b.time);
 }
 
-/**
- * Resolves the 100-bar visible trade window for SVG rendering.
- * Never includes bars after the trade exit/close time.
- */
 export function resolveTradeDisplayBars(
   trade: ClosedTradeItem,
   allBars: BarData[] = [],
@@ -123,18 +119,6 @@ export function formatSvgPrice(price: number, symbol?: string): string {
   return price.toFixed(decimals);
 }
 
-/**
- * Generates an authentic pure-white monochrome TradingView-style Trade Review SVG.
- * Dimensions: 1200 x 800 (generous height, full vertical candle stretching).
- * - Pure white background (#ffffff) with subtle faint neutral gray grid lines (#e5e5e5).
- * - Strict Monochrome: hollow bull candles (white body, black border), solid bear candles (black fill), black wicks.
- * - Order line labels (EP, iSL, iTP) positioned on the leftmost side (x = chartX1 + 4, text-anchor="start").
- * - Clean directional monochrome arrows for entry and exit (no H0/L0 text or bubbles).
- * - Completely removed diagonal connecting line between entry and exit/SL.
- * - EMA 20, order lines, arrows, buttons, and HUD text in pure black (#000000).
- * - Single-line concise plain English text header:
- *   e.g. BTCUSDT 5m | LONG | PnL: +40.00 (+0.40%) | RR: 1:2.0 | EP: 61200.0 | Exit: 61800.0 | 2026-03-15
- */
 export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
   const { trade, timeframe = '5m' } = options;
   const rawSide = String(trade.side || 'long').trim().toLowerCase();
@@ -169,7 +153,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
   const pctText = pnlPercent >= 0 ? `+${pnlPercent.toFixed(2)}%` : `${pnlPercent.toFixed(2)}%`;
   const outcome = pnl >= 0 ? 'Win' : 'Loss';
 
-  // Calculate signed realized R-multiple by direction
   const risk = stopLossPrice !== undefined ? Math.abs(trade.entryPrice - stopLossPrice) : NaN;
   const signedReward = isLong
     ? trade.exitPrice - trade.entryPrice
@@ -207,14 +190,12 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     trade.notesReview ??
     'Trade executed strictly according to plan. Maintained discipline and risk-reward ratio.';
 
-  // Bars processing: strictly guarantee exactly 100 bars
   let bars: BarData[] = options.bars && options.bars.length > 0
     ? [...options.bars]
     : trade.barsSnapshot && trade.barsSnapshot.length > 0
     ? [...trade.barsSnapshot]
     : [];
 
-  // Look backwards in beforeBars/allBars if fewer than 100 bars (strictly capped at targetIdx + 1 to prevent future bar leakage)
   if (bars.length < 100 && ((options.allBars && options.allBars.length > 0) || (options.beforeBars && options.beforeBars.length > 0))) {
     const backwardPool = mergeUniqueSortedBars([options.beforeBars, options.allBars, bars]);
     if (backwardPool.length > 0) {
@@ -244,7 +225,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     }
   }
 
-  // Strictly guarantee exactly 100 bars
   if (bars.length === 0) {
     const basePrice = trade.entryPrice > 0 ? trade.entryPrice : 5000;
     const baseTimeSec = trade.openTime
@@ -283,7 +263,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
 
   const N = bars.length;
 
-  // Calculate startBarNumber
   let startBarNumber = options.startBarNumber ?? trade.startBarNumber;
   if (!startBarNumber && options.allBars && options.allBars.length > 0 && bars.length > 0) {
     const firstFound = options.allBars.findIndex((b) => b.time === bars[0].time);
@@ -306,7 +285,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     startBarNumber = 1;
   }
 
-  // Generous Canvas Dimensions: 1200 x 800 (prevents flat squished view)
   const W = 1200;
   const H = 800;
   const chartX1 = 30.0;
@@ -315,17 +293,14 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
   const xStep = N > 1 ? chartW / (N - 1) : 11.515;
   const candleW = Math.max(4.0, Math.min(8.5, xStep * 0.68));
 
-  // Generous vertical span: 700px for candlesticks (chartYTop=50, chartYBottom=750)
   const chartYTop = 50.0;
   const chartYBottom = 750.0;
   const chartH = chartYBottom - chartYTop;
 
-  // Determine price bounds including trade levels with tight padding to maximize candle vertical height
   const candleMin = Math.min(...bars.map((b) => b.low));
   const candleMax = Math.max(...bars.map((b) => b.high));
   const candleSpan = Math.max(candleMax - candleMin, 0.00001);
 
-  // Allow levels to extend at most 40% outside the candle range so candles are never squashed
   const clampMin = candleMin - candleSpan * 0.4;
   const clampMax = candleMax + candleSpan * 0.4;
   const clampPrice = (p: number) => Math.max(clampMin, Math.min(clampMax, p));
@@ -349,7 +324,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     return chartYBottom - ratio * chartH;
   };
 
-  // EMA 20 computation
   const emaPeriod = 20;
   const kEma = 2 / (emaPeriod + 1);
   const emaValues: number[] = [];
@@ -364,7 +338,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     }
   }
 
-  // Construct EMA Path
   let emaPath = `M ${chartX1.toFixed(1)},${priceToY(emaValues[0]).toFixed(1)}`;
   for (let i = 1; i < N; i++) {
     const x = chartX1 + i * xStep;
@@ -372,7 +345,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     emaPath += ` L ${x.toFixed(1)},${y.toFixed(1)}`;
   }
 
-  // Candlesticks SVG (Classic Monochrome: Hollow Bull #ffffff with #000000 border, Solid Bear #000000)
   let candlesSvg = '';
   for (let i = 0; i < N; i++) {
     const b = bars[i];
@@ -387,11 +359,9 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     const bodyFill = isBull ? '#ffffff' : '#000000';
     const realBar = startBarNumber + i;
 
-    // Candle group: wick is black line, body is hollow white or solid black
     candlesSvg += `      <g class="candle-step" data-bar="${realBar}"><line x1="${x.toFixed(1)}" y1="${hy.toFixed(1)}" x2="${x.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="#000000" stroke-width="1.0"/><rect x="${(x - candleW / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${candleW.toFixed(1)}" height="${bodyH.toFixed(1)}" fill="${bodyFill}" stroke="#000000" stroke-width="1.0"/></g>\n`;
   }
 
-  // Determine entry and exit bar indices
   let entryBarIndex = Math.min(N - 2, Math.max(1, Math.floor(N * 0.53)));
   let exitBarIndex = Math.min(N - 1, Math.max(entryBarIndex + 1, Math.floor(N * 0.75)));
   let decisionStartBarIndex = options.decisionStartBarIndex ?? Math.max(0, entryBarIndex - 15);
@@ -416,7 +386,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
   const realExitBar = startBarNumber + exitBarIndex;
   const realDecisionStartBar = startBarNumber + decisionStartBarIndex;
 
-  // Time Scale numbers (Monochrome neutral text, dense scale: every 4 bars, guaranteed last bar)
   let timeAxisSvg = '';
   const renderedBarIndices = new Set<number>();
   for (let i = 0; i < N; i += 4) {
@@ -439,7 +408,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     timeAxisSvg += `      <text class="candle-step-time" data-bar="${barNum}" x="${x.toFixed(1)}" y="${(chartYBottom + 22).toFixed(1)}" fill="#000000" font-size="9" text-anchor="middle" font-family="monospace">${barNum}</text>\n`;
   }
 
-  // Order Level Lines & Clean Minimal Plain Text Labels on the FAR LEFT (subtle sparse dashes for 1-bit B&W + 0.5 opacity)
   let orderLevelsSvg = '';
   const entryY = Math.max(chartYTop, Math.min(chartYBottom, priceToY(trade.entryPrice)));
 
@@ -451,13 +419,11 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
   const exitX = Math.max(chartX1, Math.min(chartX2, rawExitX));
   const labelLeftX = (chartX1 + 4).toFixed(1);
 
-  // Entry Price line & text (sparse 2,6 dash, 0.6px width, 0.5 opacity; text crisp on leftmost side)
   orderLevelsSvg += `      <g class="trade-overlay-lines" data-entry-bar="${realEntryBar}">
         <line x1="${chartX1.toFixed(1)}" y1="${entryY.toFixed(1)}" x2="${chartX2.toFixed(1)}" y2="${entryY.toFixed(1)}" stroke="#000000" stroke-width="0.6" stroke-opacity="0.5" stroke-dasharray="2,6"/>
         <text x="${labelLeftX}" y="${(entryY - 3).toFixed(1)}" text-anchor="start" fill="#000000" font-size="10" font-weight="600" font-family="monospace">EP ${formatSvgPrice(trade.entryPrice, trade.symbol)}</text>
       </g>\n`;
 
-  // Stop Loss line & text (sparse 2,6 dash, 0.6px width, 0.5 opacity; text crisp on leftmost side)
   if (stopLossPrice !== undefined && Number.isFinite(stopLossPrice)) {
     const slY = Math.max(chartYTop, Math.min(chartYBottom, priceToY(stopLossPrice)));
     orderLevelsSvg += `      <g class="trade-overlay-lines" data-entry-bar="${realEntryBar}">
@@ -466,7 +432,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
       </g>\n`;
   }
 
-  // Take Profit line & text (sparse 2,6 dash, 0.6px width, 0.5 opacity; text crisp on leftmost side)
   if (takeProfitPrice !== undefined && Number.isFinite(takeProfitPrice)) {
     const tpY = Math.max(chartYTop, Math.min(chartYBottom, priceToY(takeProfitPrice)));
     orderLevelsSvg += `      <g class="trade-overlay-lines" data-entry-bar="${realEntryBar}">
@@ -475,9 +440,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
       </g>\n`;
   }
 
-  // Note: Diagonal trajectory line between entry and exit/SL has been completely removed per requirements.
-
-  // Entry, Add-on and Exit Markers: Clean Monochrome Arrows with Tails (Stem + Arrowhead)
   const entryCandleLowY = priceToY(bars[entryBarIndex]?.low ?? trade.entryPrice);
   const entryCandleHighY = priceToY(bars[entryBarIndex]?.high ?? trade.entryPrice);
   const exitCandleLowY = priceToY(bars[exitBarIndex]?.low ?? trade.exitPrice);
@@ -491,34 +453,31 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
 
   let decisionOverlaysSvg = '';
   if (isLong) {
-    // Long Entry: Upward arrow with stem/tail below entry candle, risk percentage below arrow
+
     decisionOverlaysSvg += `      <g class="trade-overlay-entry" data-entry-bar="${realEntryBar}">
         <line x1="${entryX.toFixed(1)}" y1="${(entryCandleLowY + 10).toFixed(1)}" x2="${entryX.toFixed(1)}" y2="${(entryCandleLowY + 22).toFixed(1)}" stroke="#000000" stroke-width="1.5" stroke-linecap="round"/>
         <polygon points="${entryX.toFixed(1)},${(entryCandleLowY + 3).toFixed(1)} ${(entryX - 4).toFixed(1)},${(entryCandleLowY + 10).toFixed(1)} ${(entryX + 4).toFixed(1)},${(entryCandleLowY + 10).toFixed(1)}" fill="#000000"/>
         <text x="${entryX.toFixed(1)}" y="${(entryCandleLowY + 33).toFixed(1)}" text-anchor="middle" fill="#000000" font-size="9" font-weight="600" font-family="monospace">${initialRiskText}</text>
       </g>\n`;
 
-    // Long Exit: Downward arrow with stem/tail above exit candle
     decisionOverlaysSvg += `      <g class="trade-overlay-exit" data-exit-bar="${realExitBar}">
         <line x1="${exitX.toFixed(1)}" y1="${(exitCandleHighY - 10).toFixed(1)}" x2="${exitX.toFixed(1)}" y2="${(exitCandleHighY - 22).toFixed(1)}" stroke="#000000" stroke-width="1.5" stroke-linecap="round"/>
         <polygon points="${exitX.toFixed(1)},${(exitCandleHighY - 3).toFixed(1)} ${(exitX - 4).toFixed(1)},${(exitCandleHighY - 10).toFixed(1)} ${(exitX + 4).toFixed(1)},${(exitCandleHighY - 10).toFixed(1)}" fill="#000000"/>
       </g>\n`;
   } else {
-    // Short Entry: Downward arrow with stem/tail above entry candle, risk percentage above arrow
+
     decisionOverlaysSvg += `      <g class="trade-overlay-entry" data-entry-bar="${realEntryBar}">
         <line x1="${entryX.toFixed(1)}" y1="${(entryCandleHighY - 10).toFixed(1)}" x2="${entryX.toFixed(1)}" y2="${(entryCandleHighY - 22).toFixed(1)}" stroke="#000000" stroke-width="1.5" stroke-linecap="round"/>
         <polygon points="${entryX.toFixed(1)},${(entryCandleHighY - 3).toFixed(1)} ${(entryX - 4).toFixed(1)},${(entryCandleHighY - 10).toFixed(1)} ${(entryX + 4).toFixed(1)},${(entryCandleHighY - 10).toFixed(1)}" fill="#000000"/>
         <text x="${entryX.toFixed(1)}" y="${(entryCandleHighY - 26).toFixed(1)}" text-anchor="middle" fill="#000000" font-size="9" font-weight="600" font-family="monospace">${initialRiskText}</text>
       </g>\n`;
 
-    // Short Exit: Upward arrow with stem/tail below exit candle
     decisionOverlaysSvg += `      <g class="trade-overlay-exit" data-exit-bar="${realExitBar}">
         <line x1="${exitX.toFixed(1)}" y1="${(exitCandleLowY + 10).toFixed(1)}" x2="${exitX.toFixed(1)}" y2="${(exitCandleLowY + 22).toFixed(1)}" stroke="#000000" stroke-width="1.5" stroke-linecap="round"/>
         <polygon points="${exitX.toFixed(1)},${(exitCandleLowY + 3).toFixed(1)} ${(exitX - 4).toFixed(1)},${(exitCandleLowY + 10).toFixed(1)} ${(exitX + 4).toFixed(1)},${(exitCandleLowY + 10).toFixed(1)}" fill="#000000"/>
       </g>\n`;
   }
 
-  // Add-on entries: Draw identical entry arrows with risk percentage
   const addOnEvents = (trade.events || []).filter((e) => e.action === 'ADD_ON');
   for (const addOn of addOnEvents) {
     const addOnBarIdx = resolveBarIndex(bars, addOn.timestamp, entryBarIndex);
@@ -544,7 +503,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     }
   }
 
-  // Helper functions for user drawings coordinate mapping
   const getTimeX = (timeSec: number): number => {
     const sec = toEpochSec(timeSec);
     if (sec <= bars[0].time) return chartX1;
@@ -602,7 +560,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
 
   const visibleDrawings = (options.drawings || []).filter((d) => !isFutureDrawing(d));
 
-  // Generate User Drawings SVG (Monochrome #000000, transparent black fill)
   let drawingsSvg = '';
   if (visibleDrawings.length > 0) {
     for (const d of visibleDrawings) {
@@ -668,7 +625,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
         const stopTop = Math.min(entryY, stopY);
         const stopH = Math.max(Math.abs(entryY - stopY), 2);
 
-        // Monochrome TradingView style: clean outlines and faint transparent fills
         drawingsSvg += `      <g class="review-drawing" data-created-bar="${relBar}">
         <rect x="${minX.toFixed(1)}" y="${targetTop.toFixed(1)}" width="${w.toFixed(1)}" height="${targetH.toFixed(1)}" fill="rgba(0, 0, 0, 0.04)" stroke="#000000" stroke-width="0.8"/>
         <rect x="${minX.toFixed(1)}" y="${stopTop.toFixed(1)}" width="${w.toFixed(1)}" height="${stopH.toFixed(1)}" fill="rgba(0, 0, 0, 0.08)" stroke="#000000" stroke-width="0.8"/>
@@ -688,7 +644,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     }
   }
 
-  // Format Timestamps - strictly calculate opening candle date (YYYY-MM-DD)
   const openTimeStr = trade.openTime ? formatTime(trade.openTime) : '-';
   const openBarTime =
     bars && entryBarIndex >= 0 && bars[entryBarIndex]?.time
@@ -706,10 +661,8 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     entryDateStr = `${yyyy}-${mm}-${dd}`;
   }
 
-  // Single-line concise plain English text (NO frame, NO bubble, NO colors, NO background)
   const singleLineEnglish = `${trade.symbol} ${timeframe} | ${directionLabel} | PnL: ${pnlText} (${pctText}) | RR: ${rrText} | EP: ${formatSvgPrice(trade.entryPrice, trade.symbol)} | Exit: ${formatSvgPrice(trade.exitPrice, trade.symbol)}${entryDateStr ? ` | ${entryDateStr}` : ''}`;
 
-  // Build chronological intraday action event stream
   const rawEvents: TradeEvent[] =
     trade.events && trade.events.length > 0
       ? trade.events
@@ -740,8 +693,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     ...(ev.note ? { note: ev.note } : {}),
   }));
 
-  // Resolve hidden context bars (up to 100 before + 100 after the visible 100-bar window)
-  // Visual SVG rendering strictly uses `bars` (100 bars); `embeddedBars` is only stored in metadata.
   const firstVisibleTime = bars[0].time;
   const lastVisibleTime = bars[bars.length - 1].time;
   const contextPool = mergeUniqueSortedBars([options.beforeBars, options.allBars, options.afterBars]);
@@ -753,7 +704,6 @@ export function generateTradeReviewSvg(options: TradeReviewSvgOptions): string {
     ...resolvedAfterBars,
   ];
 
-  // Embedded JSON metadata for full lossless replay & hindsight-free AI slicing compatibility
   const metadataJson = JSON.stringify({
     schema: 'trade-review-svg/v1',
     instrument: {
@@ -974,13 +924,11 @@ ${timeAxisSvg}  </g>
         if (btnReplayIcon) { btnReplayIcon.setAttribute('fill', '#000000'); }
         if (playerBar) { playerBar.style.display = 'none'; }
 
-        // Hide all drawings, overlays, lines, badges
         var drawings = document.querySelectorAll('.review-drawing');
         for (var i = 0; i < drawings.length; i++) drawings[i].style.display = 'none';
         var overlays = document.querySelectorAll('.trade-overlay-lines, .trade-overlay-entry, .trade-overlay-exit');
         for (var j = 0; j < overlays.length; j++) overlays[j].style.display = 'none';
 
-        // Show all candles and full EMA
         var candles = document.querySelectorAll('.candle-step');
         for (var c = 0; c < candles.length; c++) candles[c].style.display = '';
         var clipRect = document.getElementById('ema-clip-rect');
@@ -1000,7 +948,6 @@ ${timeAxisSvg}  </g>
     function updateReplay(bar) {
       currentBar = Math.max(startBar, Math.min(endBar, bar));
 
-      // Candlesticks
       var candles = document.querySelectorAll('.candle-step');
       for (var i = 0; i < candles.length; i++) {
         var b = parseInt(candles[i].getAttribute('data-bar'), 10);
@@ -1009,7 +956,6 @@ ${timeAxisSvg}  </g>
         }
       }
 
-      // EMA line clipping
       var clipRect = document.getElementById('ema-clip-rect');
       if (clipRect) {
         var relIndex = currentBar - startBar;
@@ -1017,7 +963,6 @@ ${timeAxisSvg}  </g>
         clipRect.setAttribute('width', w.toFixed(1));
       }
 
-      // User drawings
       var drawings = document.querySelectorAll('.review-drawing');
       for (var k = 0; k < drawings.length; k++) {
         var cb = parseInt(drawings[k].getAttribute('data-created-bar'), 10);
@@ -1026,7 +971,6 @@ ${timeAxisSvg}  </g>
         }
       }
 
-      // Entry overlays & order lines
       var entryEls = document.querySelectorAll('.trade-overlay-entry, .trade-overlay-lines');
       for (var e = 0; e < entryEls.length; e++) {
         var eb = parseInt(entryEls[e].getAttribute('data-entry-bar'), 10);
@@ -1034,7 +978,6 @@ ${timeAxisSvg}  </g>
         entryEls[e].style.display = (currentBar >= reqBar) ? '' : 'none';
       }
 
-      // Exit overlays
       var exitEls = document.querySelectorAll('.trade-overlay-exit');
       for (var x = 0; x < exitEls.length; x++) {
         var xb = parseInt(exitEls[x].getAttribute('data-exit-bar'), 10);
@@ -1042,7 +985,6 @@ ${timeAxisSvg}  </g>
         exitEls[x].style.display = (currentBar >= reqExit) ? '' : 'none';
       }
 
-      // Scrub Thumb position & progress line
       var thumb = document.getElementById('player-thumb');
       var fill = document.getElementById('player-progress-fill');
       var progressRatio = totalBars > 1 ? (currentBar - startBar) / (totalBars - 1) : 1;
@@ -1050,13 +992,11 @@ ${timeAxisSvg}  </g>
       if (thumb) thumb.setAttribute('cx', cx.toFixed(1));
       if (fill) fill.setAttribute('x2', cx.toFixed(1));
 
-      // Status text
       var status = document.getElementById('player-status');
       if (status) {
         status.textContent = currentBar + '/' + endBar + (isPlaying ? ' · ⏸' : ' · ▶');
       }
 
-      // Play/Pause icon toggle
       var playIcon = document.getElementById('player-play-icon');
       var pauseIcon = document.getElementById('player-pause-icon');
       if (playIcon && pauseIcon) {
@@ -1110,7 +1050,6 @@ ${timeAxisSvg}  </g>
       var ctm = svg.getScreenCTM();
       if (ctm) {
         var svgP = pt.matrixTransform(ctm.inverse());
-        // player-bar is translated by (680, 14)
         var relX = svgP.x - 680;
         var ratio = (relX - trackX1) / (trackX2 - trackX1);
         var targetBar = Math.round(startBar + Math.max(0, Math.min(1, ratio)) * (totalBars - 1));
@@ -1163,9 +1102,6 @@ ${timeAxisSvg}  </g>
 </svg>`;
 }
 
-/**
- * Triggers a browser file download of the SVG string
- */
 export function downloadSvgFile(filename: string, svgContent: string): void {
   const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -1178,9 +1114,6 @@ export function downloadSvgFile(filename: string, svgContent: string): void {
   URL.revokeObjectURL(url);
 }
 
-/**
- * One-click helper to export and trigger direct browser download of a trade review SVG
- */
 export function exportAndDownloadTradeSvg(
   trade: ClosedTradeItem,
   allBars: BarData[] = [],
@@ -1191,10 +1124,9 @@ export function exportAndDownloadTradeSvg(
   beforeBars?: BarData[],
   afterBars?: BarData[]
 ): string {
-  // 1. Resolve 100 bars for the trade
+
   const bars = resolveTradeDisplayBars(trade, allBars, visibleBars);
 
-  // 2. Compute startBarNumber if not explicitly given
   let calculatedStartBar = startBarNumber ?? trade.startBarNumber;
   if (!calculatedStartBar && allBars && allBars.length > 0 && bars.length > 0) {
     const firstFound = allBars.findIndex((b) => b.time === bars[0].time);
@@ -1225,7 +1157,6 @@ export function exportAndDownloadTradeSvg(
     calculatedStartBar = 1;
   }
 
-  // 3. Generate SVG content
   const svgContent = generateTradeReviewSvg({
     trade,
     bars,
@@ -1237,7 +1168,6 @@ export function exportAndDownloadTradeSvg(
     drawings,
   });
 
-  // 4. Trigger download with clean filename
   const tradeNo = trade.tradeNo || getTradeDisplayNo(trade);
   const cleanSymbol = (trade.symbol || 'SYMBOL').replace(/[^a-zA-Z0-9]/g, '');
   const filename = `Trade_${tradeNo}_${cleanSymbol}_${timeframe}.svg`;

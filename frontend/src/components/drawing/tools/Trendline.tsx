@@ -1,4 +1,5 @@
 import React from 'react';
+import { useToolDrag, dashArrayFor, type DragStart } from './shared';
 
 export interface TrendlineProps {
   id: string;
@@ -13,11 +14,7 @@ export interface TrendlineProps {
   interactive?: boolean;
   draggable?: boolean;
   onSelect?: () => void;
-  onDragStart?: (
-    e: React.PointerEvent | React.MouseEvent,
-    mode: 'move-whole' | 'move-anchor',
-    anchorIndex?: number
-  ) => void;
+  onDragStart?: DragStart;
   dataTestId?: string;
 }
 
@@ -37,39 +34,10 @@ export const Trendline: React.FC<TrendlineProps> = ({
   onDragStart,
   dataTestId,
 }) => {
-  const isDraggable = interactive && (draggable ?? true);
-  const bodyCursorClass = interactive ? (isDraggable ? 'cursor-move' : 'cursor-pointer') : undefined;
-  const anchorClass = isDraggable
-    ? 'cursor-nwse-resize hover:scale-125 transition-transform'
-    : interactive
-    ? 'cursor-pointer'
-    : 'pointer-events-none';
-  const dashArray =
-    lineStyle === 'dashed' ? '6,4' : lineStyle === 'dotted' ? '2,2' : undefined;
+  const { bodyCursorClass, anchorClass, handleBodyPointerDown, handleBodyMouseDown, handleAnchorPointerDown, handleAnchorMouseDown } =
+    useToolDrag(interactive, draggable, onDragStart);
+  const dashArray = dashArrayFor(lineStyle);
 
-  const handleBodyPointerDown = (e: React.PointerEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleBodyMouseDown = (e: React.MouseEvent) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-whole');
-  };
-
-  const handleAnchorPointerDown = (e: React.PointerEvent, anchorIndex: number) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', anchorIndex);
-  };
-
-  const handleAnchorMouseDown = (e: React.MouseEvent, anchorIndex: number) => {
-    if (!interactive) return;
-    e.stopPropagation();
-    onDragStart?.(e, 'move-anchor', anchorIndex);
-  };
 
   return (
     <g
@@ -91,7 +59,7 @@ export const Trendline: React.FC<TrendlineProps> = ({
       onPointerDown={interactive ? handleBodyPointerDown : undefined}
       onMouseDown={interactive ? handleBodyMouseDown : undefined}
     >
-      {/* Invisible wider stroke for easier clicking / hovering / dragging */}
+      
       <line
         x1={x1}
         y1={y1}
@@ -102,7 +70,7 @@ export const Trendline: React.FC<TrendlineProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Visible line */}
+      
       <line
         x1={x1}
         y1={y1}
@@ -115,7 +83,7 @@ export const Trendline: React.FC<TrendlineProps> = ({
         className={bodyCursorClass}
       />
 
-      {/* Anchor handles when selected */}
+      
       {selected && (
         <>
           <g

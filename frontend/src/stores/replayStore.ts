@@ -45,7 +45,6 @@ export interface ReplayStore {
   getProgress: () => { current: number; total: number; percent: number };
   destroy: () => void;
 
-  // Sliced streaming & hidden queue silent prefetch
   loadSlice: (symbol: string, tf: string, cursorTs?: number) => Promise<void>;
   changeTimeframe: (newTf: string) => Promise<void>;
   changeSymbol: (newSymbol: string, tf?: string) => Promise<void>;
@@ -362,7 +361,6 @@ export function createReplayStore(
       try {
         await activePrefetchPromise;
       } catch {
-        // Ignore in-flight prefetch failures
       }
       if (reqVer !== requestVersion) {
         return 0;
@@ -482,7 +480,6 @@ export function createReplayStore(
       }
     }
 
-    // 1. If not at the end of state.allBars, step forward within allBars
     if (state.allBars.length > 0 && state.currentIndex < state.allBars.length - 1) {
       const nextIndex = state.currentIndex + 1;
       const nextBar = state.allBars[nextIndex];
@@ -507,7 +504,6 @@ export function createReplayStore(
       return nextBar;
     }
 
-    // 2. If at the end of state.allBars, pop from hidden replayQueue
     if (replayQueue.length > 0) {
       const nextBar = replayQueue.shift()!;
       const newAllBars = [...state.allBars, nextBar];
@@ -563,7 +559,6 @@ export function createReplayStore(
       pause();
     }
 
-    // Pull from hidden replayQueue without mutating state.allBars in place
     const pulledBars: BarData[] = [];
     while (state.allBars.length + pulledBars.length <= targetIndex && replayQueue.length > 0) {
       pulledBars.push(replayQueue.shift()!);
@@ -674,7 +669,7 @@ export function createReplayStore(
       abortController.abort();
       abortController = null;
     }
-    // Preserve activeSymbol/activeResolution so exiting and re-entering replay keeps prefetch/TF switching working
+
     replayQueue = [];
     isPrefetching = false;
     activePrefetchPromise = null;
@@ -710,7 +705,6 @@ export function createReplayStore(
 
     stopTimer();
 
-    // Check if indexOrTime matches a bar timestamp
     let targetIdx = -1;
     const timeIdx = state.allBars.findIndex((b) => b.time === indexOrTime);
     if (timeIdx !== -1) {
@@ -718,7 +712,7 @@ export function createReplayStore(
     } else if (indexOrTime >= 0 && indexOrTime < state.allBars.length && Number.isInteger(indexOrTime)) {
       targetIdx = indexOrTime;
     } else {
-      // Find closest bar timestamp
+
       let minDiff = Infinity;
       targetIdx = 0;
       for (let i = 0; i < state.allBars.length; i++) {
@@ -774,8 +768,6 @@ export function createReplayStore(
     activePrefetchPromise = null;
     reachedEndOfData = false;
 
-    // If cursorTs is not specified (fresh session / symbol change), pick a random historical anchor
-    // using real symbol bounds from /api/symbols (with safe fallback if unavailable).
     let resolvedCursorTs = cursorTs;
     if (!resolvedCursorTs) {
       const resSec = getTfSeconds(tf);
@@ -786,7 +778,6 @@ export function createReplayStore(
           setSymbolRanges(syms);
           range = symbolRanges.get(symbol.toUpperCase());
         } catch {
-          // Fallback to default bounds below
         }
       }
       if (signal.aborted || reqVer !== requestVersion) return;
@@ -801,8 +792,7 @@ export function createReplayStore(
     }
 
     try {
-      // 201 bars for historical context (left 200 bars + current 201st bar)
-      // 500 future bars ready to play immediately
+
       const [beforeCol, afterCol] = await Promise.all([
         fetchKlines(symbol, tf, resolvedCursorTs, 'before', 201, signal),
         fetchKlines(symbol, tf, resolvedCursorTs, 'after', 500, signal),
@@ -818,15 +808,13 @@ export function createReplayStore(
       let beforeBars = klinesToBars(beforeCol);
       let afterBars = klinesToBars(afterCol);
 
-      // If beforeBars is empty (e.g. cursor landed before min_ts or on a market holiday/gap),
-      // recover automatically so that loadSlice NEVER leaves allBars empty or blank.
       if (beforeBars.length === 0) {
         if (afterBars.length > 0) {
           const sliceCount = Math.min(201, afterBars.length);
           beforeBars = afterBars.slice(0, sliceCount);
           afterBars = afterBars.slice(sliceCount);
         } else {
-          // Both are empty: attempt fallback to latest available bars
+
           try {
             const fallbackCol = await fetchKlines(symbol, tf, undefined, 'before', 201, signal);
             if (!signal.aborted && reqVer === requestVersion) {
@@ -843,7 +831,7 @@ export function createReplayStore(
       }
 
       stopTimer();
-      // Deduplicate boundary bar (e.g. bucket-aligned cursorTs overlapping before/after) so lightweight-charts never throws
+
       const lastBeforeTime = beforeBars.length > 0 ? beforeBars[beforeBars.length - 1].time : -Infinity;
       const dedupedAfterBars = afterBars.filter((b) => b.time > lastBeforeTime);
       const combinedBars = [...beforeBars, ...dedupedAfterBars];
@@ -881,7 +869,7 @@ export function createReplayStore(
         if (isBucketComplete) {
           targetTs = bucketStart + nextSec - 1;
         } else {
-          // Only show completed higher-TF bars; `after` will start cleanly at `bucketStart`
+
           targetTs = bucketStart - 1;
         }
       } else if (nextSec < prevSec) {

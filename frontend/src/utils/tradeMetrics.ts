@@ -27,10 +27,6 @@ export function parseTradeNoSeq(tradeNo?: string | null): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-/**
- * Determine whether a trade had any manual intervention:
- * early exit, modified SL/TP vs initial values, or explicit SL/TP update events.
- */
 export function isTradeIntervened(trade: ClosedTradeItem): boolean {
   if (trade.isEarlyExit) return true;
   if (
@@ -56,9 +52,6 @@ export function isTradeIntervened(trade: ClosedTradeItem): boolean {
   return false;
 }
 
-/**
- * Deterministic chronological ascending sort comparator with tradeSeq / tradeNo tie-breaking.
- */
 export function compareTradesChronological(a: ClosedTradeItem, b: ClosedTradeItem): number {
   const timeA = a.closeTime || a.openTime || 0;
   const timeB = b.closeTime || b.openTime || 0;
@@ -99,14 +92,12 @@ export function compareTradeIdDesc(
   const seqB = parseTradeNoSeq(noB) ?? parseTradeNoSeq(b.id);
 
   if (seqA !== null && seqB !== null && seqA !== seqB) {
-    return seqB - seqA; // 降序：大序号在前
+    return seqB - seqA;
   }
 
-  // 字符级带数字感知比较 (localeCompare with numeric: true)
   const cmp = noB.localeCompare(noA, undefined, { numeric: true, sensitivity: 'base' });
   if (cmp !== 0) return cmp;
 
-  // 回退平仓时间降序
   return (b.closeTime || 0) - (a.closeTime || 0);
 }
 
@@ -118,7 +109,6 @@ export function reconcileTradeHistoryWithNumbers(
     return { trades: [], maxCounter: Math.max(0, currentCounter) };
   }
 
-  // Sort chronologically ascending by openTime, then closeTime
   const sorted = [...trades].sort(
     (a, b) => (a.openTime - b.openTime) || (a.closeTime - b.closeTime)
   );
@@ -160,7 +150,6 @@ export function reconcileTradeHistoryWithNumbers(
     };
   });
 
-  // Maintain strict descending order by trade ID (largest/newest first)
   const finalTrades = updatedSorted.sort(compareTradeIdDesc);
   return { trades: finalTrades, maxCounter: maxSeq };
 }
@@ -227,7 +216,6 @@ export function calculateMaeMfe(params: MaeMfeParams): { maeR: number; mfeR: num
       : bt >= openTimeMs && bt <= closeTimeMs;
   });
 
-  // Always clamp against entryPrice and exitPrice so exit slippage never leaves netR outside [maeR, mfeR]
   let minLow = Math.min(entryPrice, exitPrice);
   let maxHigh = Math.max(entryPrice, exitPrice);
   if (tradeBars.length > 0) {
@@ -440,7 +428,6 @@ export function calculateMetrics(
   const winRate = calculateWinRate(winList.length, totalTrades);
   const profitFactor = calculateProfitFactor(totalProfit, totalLoss);
 
-  // Avg Win / Loss Ratio = (Total Gross Profit / Win Count) / (Total Gross Loss / Loss Count)
   const avgWin = winList.length > 0 ? totalProfit / winList.length : 0;
   const avgLoss = lossList.length > 0 ? totalLoss / lossList.length : 0;
   let avgWinLossRatio: number | null = null;
@@ -497,10 +484,6 @@ export interface SetAndForgetOptions {
   chartTimeframe?: string;
 }
 
-/**
- * Resolve effective bar series for Set & Forget evaluation without allowing
- * cross-symbol, mismatched-timeframe, or non-overlapping chart bars to override trade.barsSnapshot.
- */
 function resolveEffectiveBarsForSetAndForget(
   trade: ClosedTradeItem,
   allBars?: BarData[],
@@ -541,16 +524,6 @@ function resolveEffectiveBarsForSetAndForget(
   return coversTrade ? fullBars : snapshotBars;
 }
 
-/**
- * 挂机不动（Set & Forget）结算 R 值计算
- * 规则：
- * 1. 若未提前平仓且初始硬止损/止盈未被移动，则挂机 R = 实际 netR，干预差值 = 0
- * 2. 若有干预（提前平仓或 SL/TP 被修改）：
- *    - 优先依据初始硬止损 initSL 与初始硬止盈 initTP 扫描 effectiveBars 中持仓后的 K 线
- *    - 若触碰 TP 则设为 plannedTpR；若触碰 SL 则设为 -1.0R
- *    - 若实盘 K 线尚未触碰，再根据 earlyExitCategory 回退（避险少亏 -> -1.0R；恐惧卖飞 -> plannedTpR）
- *    - 兜底回退为已有预设值或 trade.netR (isResolved: false)
- */
 export function calculateSetAndForgetR(
   trade: ClosedTradeItem,
   allBars?: BarData[],
@@ -564,7 +537,6 @@ export function calculateSetAndForgetR(
       ? Number(((trade.pnl || 0) / trade.riskAmount).toFixed(2))
       : 0;
 
-  // 1. Non-intervened trades: return resolved value or actualNetR with 0 delta
   if (!intervened) {
     if (typeof trade.setAndForgetR === 'number') {
       const delta =
@@ -595,7 +567,6 @@ export function calculateSetAndForgetR(
     };
   }
 
-  // 2. Intervened trades: always scan real bars for initSL / initTP hits FIRST
   const initSL = trade.initialStopLossPrice ?? trade.stopLossPrice;
   const initTP = trade.initialTakeProfitPrice ?? trade.takeProfitPrice;
   const riskDist = initSL ? Math.abs(trade.entryPrice - initSL) : 0;
@@ -636,7 +607,7 @@ export function calculateSetAndForgetR(
 
     for (const bar of scanBars) {
       const isEntryBar = toMsTimestamp(bar.time) === openTimeMs;
-      // Market entries execute at bar close in replay, so skip entry-bar pre-fill wicks
+
       if (isEntryBar && isMarketEntry) {
         continue;
       }
@@ -655,7 +626,7 @@ export function calculateSetAndForgetR(
       const canGapExitTp = !isEntryBar || isGapFill;
 
       if (isLong) {
-        // Conservative ordering: check SL before TP, apply gap-through open fill
+
         if (initSL) {
           if (!isEntryBar && bar.open <= initSL) {
             setAndForgetR = computeExitR(bar.open);
@@ -711,7 +682,6 @@ export function calculateSetAndForgetR(
     }
   }
 
-  // 3. Fall back to persisted resolved value or earlyExitCategory only when real bars haven't hit SL/TP yet
   if (setAndForgetR === null) {
     if (typeof trade.setAndForgetR === 'number') {
       setAndForgetR = trade.setAndForgetR;

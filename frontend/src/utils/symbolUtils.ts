@@ -1,6 +1,4 @@
-/**
- * Utilities for symbol-specific financial math, tick sizes, multipliers, and sizing.
- */
+
 
 export interface SymbolConfig {
   tickSize: number;
@@ -15,25 +13,22 @@ const DEFAULT_SYMBOL_CONFIG: SymbolConfig = {
 };
 
 export const SYMBOL_CONFIG_MAP: Record<string, SymbolConfig> = {
-  // Forex
+
   EURUSD: { tickSize: 0.0001, decimals: 5, priceStep: 0.0001 },
   GBPUSD: { tickSize: 0.0001, decimals: 5, priceStep: 0.0001 },
   AUDUSD: { tickSize: 0.0001, decimals: 5, priceStep: 0.0001 },
   USDJPY: { tickSize: 0.01, decimals: 3, priceStep: 0.01 },
 
-  // Commodities
   NG: { tickSize: 0.001, decimals: 3, priceStep: 0.001 },
   CL: { tickSize: 0.01, decimals: 2, priceStep: 0.01 },
   XAUUSD: { tickSize: 0.01, decimals: 2, priceStep: 0.1 },
   XAGUSD: { tickSize: 0.005, decimals: 3, priceStep: 0.01 },
 
-  // Crypto
   BTCUSDT: { tickSize: 0.1, decimals: 2, priceStep: 1.0 },
   BTC: { tickSize: 0.1, decimals: 2, priceStep: 1.0 },
   ETHUSDT: { tickSize: 0.01, decimals: 2, priceStep: 0.1 },
   ETH: { tickSize: 0.01, decimals: 2, priceStep: 0.1 },
 
-  // Equity Index & Futures
   ES: { tickSize: 0.25, decimals: 2, priceStep: 0.25 },
   MES: { tickSize: 0.25, decimals: 2, priceStep: 0.25 },
   NQ: { tickSize: 0.25, decimals: 2, priceStep: 0.25 },
@@ -59,16 +54,11 @@ const FUTURES_ROOTS = [
   'CL', 'GC', 'NG', 'SI', 'DEUIDXEUR', 'GER30', 'GER40', 'SPX500', 'SPX', 'JP225', 'NI225', 'EUSIDXEUR', 'FDAX', 'FESX',
 ];
 
-/**
- * Match a futures root strictly: exact match or followed by a contract suffix
- * (e.g. "ES", "ES1", "ESZ24", "CLF2025"), avoiding false positives on unrelated
- * equities/tokens like "EST", "CLX", "SIA", "NGR".
- */
 function matchesFuturesRoot(clean: string, root: string): boolean {
   if (clean === root) return true;
   if (!clean.startsWith(root)) return false;
   const rest = clean.slice(root.length);
-  // Continuous contract digit (e.g. ES1, MES1) or CME month code + 1-4 digits (e.g. ESH25, CLZ2024)
+
   return /^[0-9]+$/.test(rest) || /^[FGHJKMNQUVXZ][0-9]{1,4}$/.test(rest);
 }
 
@@ -99,28 +89,23 @@ export function getSymbolConfig(symbol?: string): SymbolConfig {
   if (!symbol) return DEFAULT_SYMBOL_CONFIG;
   const clean = symbol.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-  // Exact match
   if (SYMBOL_CONFIG_MAP[clean]) {
     return SYMBOL_CONFIG_MAP[clean];
   }
 
-  // FX pairs
   if (clean.includes('EURUSD')) return SYMBOL_CONFIG_MAP.EURUSD;
   if (clean.includes('GBPUSD')) return SYMBOL_CONFIG_MAP.GBPUSD;
   if (clean.includes('AUDUSD')) return SYMBOL_CONFIG_MAP.AUDUSD;
   if (clean.includes('USDJPY')) return SYMBOL_CONFIG_MAP.USDJPY;
 
-  // Commodities & Metals
   if (clean.includes('XAU') || matchesFuturesRoot(clean, 'GC')) return SYMBOL_CONFIG_MAP.XAUUSD;
   if (clean.includes('XAG') || matchesFuturesRoot(clean, 'SI')) return SYMBOL_CONFIG_MAP.XAGUSD;
   if (matchesFuturesRoot(clean, 'NG') || clean.includes('NATGAS')) return SYMBOL_CONFIG_MAP.NG;
   if (matchesFuturesRoot(clean, 'CL') || clean.includes('CRUDE')) return SYMBOL_CONFIG_MAP.CL;
 
-  // Crypto
   if (clean.includes('BTC')) return SYMBOL_CONFIG_MAP.BTC;
   if (clean.includes('ETH')) return SYMBOL_CONFIG_MAP.ETH;
 
-  // Indices / Futures (check micro/specific first before base)
   if (matchesFuturesRoot(clean, 'MES')) return SYMBOL_CONFIG_MAP.MES;
   if (matchesFuturesRoot(clean, 'ES')) return SYMBOL_CONFIG_MAP.ES;
   if (matchesFuturesRoot(clean, 'MNQ')) return SYMBOL_CONFIG_MAP.MNQ;
@@ -144,7 +129,7 @@ export function getSymbolMultiplier(symbol?: string): number {
   if (matchesFuturesRoot(clean, 'NQ')) return 20;
   if (matchesFuturesRoot(clean, 'MYM')) return 0.5;
   if (matchesFuturesRoot(clean, 'YM')) return 5;
-  if (matchesFuturesRoot(clean, 'M2K')) return 5; // CME Micro E-mini Russell 2000 = $5/pt (1/10 of RTY $50)
+  if (matchesFuturesRoot(clean, 'M2K')) return 5;
   if (matchesFuturesRoot(clean, 'RTY')) return 50;
   if (matchesFuturesRoot(clean, 'CL')) return 1000;
   if (matchesFuturesRoot(clean, 'NG')) return 10000;
@@ -152,7 +137,7 @@ export function getSymbolMultiplier(symbol?: string): number {
   if (matchesFuturesRoot(clean, 'SI') || clean.includes('XAG')) return 5000;
   if (matchesFuturesRoot(clean, 'FDAX') || clean.includes('DEUIDXEUR')) return 25;
   if (matchesFuturesRoot(clean, 'FESX') || clean.includes('EUSIDXEUR')) return 10;
-  // Crypto or default spot/perpetual
+
   return 1.0;
 }
 
@@ -199,11 +184,6 @@ const SESSION_GAP_SYMBOLS = new Set([
   'FESX',
 ]);
 
-/**
- * Classify a trading symbol by its intraday session continuity based on Parquet 5m bar structure:
- * - 'continuous': 24h trading without regular weekday intraday gaps (Crypto 24/7, Major FX 24h).
- * - 'session_gap': Daily maintenance/settlement break creating regular intraday gaps (Futures, Indices, Metals, Energy).
- */
 export function getSymbolGapCategory(symbol?: string): SymbolGapCategory {
   if (!symbol) return 'continuous';
   const clean = symbol
@@ -239,9 +219,6 @@ export function matchesSymbolGapFilter(symbol: string, filter: SymbolGapFilter):
 
 export const DEFAULT_EUR_USD_RATE = 1.08;
 
-/**
- * Determine the quote currency of an instrument so PnL and risk amounts can be converted to USD.
- */
 export function getSymbolQuoteCurrency(symbol?: string): QuoteCurrency {
   if (!symbol) return 'USD';
   const clean = symbol.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -261,11 +238,6 @@ export function getSymbolQuoteCurrency(symbol?: string): QuoteCurrency {
   return 'USD';
 }
 
-/**
- * Return the multiplicative conversion rate from quote currency to account USD.
- * For USDJPY, JPY PnL/risk divides by current/exit JPY price (1 / price).
- * For EUR-quoted index futures, converts EUR to USD at DEFAULT_EUR_USD_RATE (or explicit override).
- */
 export function getQuoteToUsdRate(
   symbol?: string,
   price?: number,
@@ -286,9 +258,6 @@ export function getQuoteToUsdRate(
   return DEFAULT_EUR_USD_RATE;
 }
 
-/**
- * Convert a PnL or risk amount denominated in the symbol's quote currency into account USD.
- */
 export function convertQuotePnlToUsd(
   quoteAmount: number,
   symbol?: string,
@@ -313,7 +282,6 @@ export function roundToSymbolTick(price: number, symbol?: string): number {
   const tick = config.tickSize;
   const decimals = config.decimals;
 
-  // Add small directional epsilon to defeat binary floating-point division round-down anomalies
   const rawSteps = price / tick;
   const eps = 1e-9 * (rawSteps >= 0 ? 1 : -1);
   const steps = Math.round(rawSteps + eps);
@@ -369,9 +337,6 @@ export function getDefaultTpSlOffsets(
   return { tpPrice, slPrice, tpDiff, slDiff, rr };
 }
 
-/**
- * Robust symbol matcher handling standard spot/futures suffixes (e.g. "ETH" vs "ETHUSDT", "BTC" vs "BTCUSDT").
- */
 export function symbolsMatch(a?: string, b?: string): boolean {
   if (!a || !b) return true;
   const ca = a.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -383,9 +348,6 @@ export function symbolsMatch(a?: string, b?: string): boolean {
   return false;
 }
 
-/**
- * Clamp a pending order's entry price strictly inside its fixed SL and TP boundaries.
- */
 export function clampOrderEntryPrice(
   entryPrice: number,
   side: 'buy' | 'sell',

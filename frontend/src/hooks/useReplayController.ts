@@ -25,10 +25,6 @@ export interface UseReplayControllerResult {
   handleStepForward: () => void;
 }
 
-/**
- * Encapsulates replay control actions, step forward/backward, keyboard shortcuts integration,
- * and step interceptor for unclassified closed trades.
- */
 export function useReplayController(options: UseReplayControllerOptions): UseReplayControllerResult {
   const {
     bars,
@@ -46,7 +42,6 @@ export function useReplayController(options: UseReplayControllerOptions): UseRep
   const replayState = useReplayStore();
   const { isReplayActive, isJumpMode } = replayState;
 
-  // Global hotkeys for replay (Space, ArrowRight/F, ArrowLeft, Esc)
   useReplayKeyboard({
     store: replayStore,
     enabled: enabled && isReplayActive && !isFastForwarding,
@@ -62,7 +57,6 @@ export function useReplayController(options: UseReplayControllerOptions): UseRep
   const onAutoRandomAfterTradeRef = useRef(onAutoRandomAfterTrade);
   onAutoRandomAfterTradeRef.current = onAutoRandomAfterTrade;
 
-  // Intercept Next Bar (stepForward) if there is an unclassified closed trade or pending auto-random switch
   useEffect(() => {
     replayStore.setStepInterceptor((proceed) => {
       if (isFastForwardingRef?.current) {

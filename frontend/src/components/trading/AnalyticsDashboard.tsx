@@ -101,12 +101,10 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return tradeHistory.filter((t) => (t.executionMode || 'manual') === executionModeFilter);
   }, [tradeHistory, executionModeFilter]);
 
-  // Chronologically sorted trades (ascending order: oldest -> newest)
   const chronologicalTrades = useMemo(() => {
     return [...filteredTradeHistory].sort(compareTradesChronological);
   }, [filteredTradeHistory]);
 
-  // Trade-by-trade progression curve points
   const curvePoints = useMemo(() => {
     const points = [
       {
@@ -184,7 +182,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return points;
   }, [chronologicalTrades, initialBalance, evalBars, sfOptions]);
 
-  // Overall account stats
   const overallStats = useMemo(() => {
     const totalTrades = chronologicalTrades.length;
     const realizedPnL = chronologicalTrades.reduce((acc, t) => acc + (t.pnl || 0), 0);
@@ -237,7 +234,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     };
   }, [chronologicalTrades, curvePoints, initialBalance, accountBalance, openPnL, equity]);
 
-  // Setup Attribution Matrix Data
   const setupRows = useMemo<SetupAttributionRow[]>(() => {
     const map = new Map<
       string,
@@ -358,7 +354,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return rows;
   }, [chronologicalTrades, sortField, sortAsc]);
 
-  // Intervention Analysis Data
   const interventionAnalysis = useMemo(() => {
     const plannedTrades = chronologicalTrades.filter((t) => !isTradeIntervened(t));
     const manualTrades = chronologicalTrades.filter((t) => isTradeIntervened(t));
@@ -403,14 +398,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     const plannedMetrics = calcGroup(plannedTrades);
     const manualMetrics = calcGroup(manualTrades);
 
-    // Breakdown by earlyExitCategory
     const avoidLossTrades = manualTrades.filter((t) => t.earlyExitCategory === '避险少亏');
     const fearExitTrades = manualTrades.filter((t) => t.earlyExitCategory === '恐惧卖飞');
     const otherManualTrades = manualTrades.filter(
       (t) => t.earlyExitCategory !== '避险少亏' && t.earlyExitCategory !== '恐惧卖飞'
     );
 
-    // Same-sample counterfactual baseline for intervened trades (Set & Forget)
     const counterfactualTotalR = manualTrades.reduce((acc, t) => {
       const { setAndForgetR } = calculateSetAndForgetR(t, evalBars, sfOptions);
       return acc + setAndForgetR;
@@ -438,7 +431,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     };
   }, [chronologicalTrades, evalBars, sfOptions]);
 
-  // Dual Ledger (实际执行 vs 挂机不动) Analysis
   const dualLedgerStats = useMemo(() => {
     const totalTrades = chronologicalTrades.length;
     if (totalTrades === 0) {
@@ -574,7 +566,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     };
   }, [chronologicalTrades, evalBars, sfOptions]);
 
-  // SVG Chart Layout Math
   const svgWidth = 1000;
   const svgHeight = 340;
   const pad = { top: 35, right: 70, bottom: 45, left: 70 };
@@ -587,7 +578,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return pad.left + (idx / (n - 1)) * plotW;
   };
 
-  // Y-axis for Cumulative R (accommodates both actual and set & forget)
   const rValues = curvePoints.map((p) => p.cumR);
   const sfValues = curvePoints.map((p) => p.setAndForgetCumR);
   const combinedRValues = [...rValues, ...sfValues];
@@ -600,7 +590,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return pad.top + plotH - ((r - minR) / (maxR - minR)) * plotH;
   };
 
-  // Y-axis for Equity ($)
   const eqValues = curvePoints.map((p) => p.equity);
   const rawMinEq = Math.min(initialBalance, ...eqValues);
   const rawMaxEq = Math.max(initialBalance, ...eqValues);
@@ -614,7 +603,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
   const zeroR_Y = getY_R(0);
   const initialEq_Y = getY_Eq(initialBalance);
 
-  // SVG Path Generator
   const generatePathD = (
     getYFn: (val: number) => number,
     key: 'cumR' | 'equity' | 'setAndForgetCumR'
@@ -629,7 +617,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
   const setAndForgetPathD = generatePathD(getY_R, 'setAndForgetCumR');
   const eqPathD = generatePathD(getY_Eq, 'equity');
 
-  // SVG Area Fill Generator for Cumulative R (fading down to zero baseline)
   const rAreaD = useMemo(() => {
     if (n < 2) return '';
     const pointsStr = curvePoints
@@ -638,7 +625,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return `M ${getX(0).toFixed(1)} ${zeroR_Y.toFixed(1)} ${pointsStr} L ${getX(n - 1).toFixed(1)} ${zeroR_Y.toFixed(1)} Z`;
   }, [curvePoints, zeroR_Y, minR, maxR]);
 
-  // SVG Area Fill Generator for Equity (fading down to initial balance baseline)
   const eqAreaD = useMemo(() => {
     if (n < 2) return '';
     const pointsStr = curvePoints
@@ -647,7 +633,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return `M ${getX(0).toFixed(1)} ${initialEq_Y.toFixed(1)} ${pointsStr} L ${getX(n - 1).toFixed(1)} ${initialEq_Y.toFixed(1)} Z`;
   }, [curvePoints, initialEq_Y, minEq, maxEq]);
 
-  // Horizontal Grid Lines
   const rGridLines = useMemo(() => {
     const step = Math.max(1, Math.round((maxR - minR) / 5));
     const lines: number[] = [];
@@ -697,7 +682,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     return String(val);
   };
 
-  // 6. Entry Quality & MAE/MFE Insights (入场质量与过山车诊断)
   const maeMfeAnalysis = useMemo(() => {
     const validTrades = filteredTradeHistory.filter(
       (t) => t.maeR !== undefined && t.mfeR !== undefined && Number.isFinite(t.maeR) && Number.isFinite(t.mfeR)
@@ -722,7 +706,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     const avgMfe = Number((totalMfe / count).toFixed(2));
     const avgMae = Number((totalMae / count).toFixed(2));
 
-    // Rollercoaster: MFE >= +1.5R that ended up losing or break-even (netR <= 0 or pnl <= 0)
     const rollercoasterTrades = validTrades.filter((t) => {
       const netR = typeof t.netR === 'number' ? t.netR : (t.pnl || 0);
       return (t.mfeR ?? 0) >= 1.5 && netR <= 0;
@@ -730,7 +713,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     const rollercoasterCount = rollercoasterTrades.length;
     const rollercoasterRate = Number(((rollercoasterCount / count) * 100).toFixed(1));
 
-    // Near-death: winning trades (netR > 0 or pnl > 0) that survived MAE <= -0.8R
     const winningTrades = validTrades.filter((t) => {
       const netR = typeof t.netR === 'number' ? t.netR : (t.pnl || 0);
       return netR > 0;
@@ -754,7 +736,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
     };
   }, [filteredTradeHistory]);
 
-  // 7. Trade Patience & Bars Watched Analysis (开仓前观望与耐受度分析)
   const patienceAnalysis = useMemo(() => {
     const validTrades = filteredTradeHistory.filter(
       (t) => typeof t.barsBeforeEntry === 'number' && Number.isFinite(t.barsBeforeEntry)
@@ -803,7 +784,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         isDark ? 'bg-[#000000] text-[#d1d4dc]' : 'bg-slate-50 text-slate-800'
       } p-3 sm:p-5 space-y-5`}
     >
-      {/* Execution Mode Filter Bar */}
+      
       <div
         data-testid="execution-mode-filter-bar"
         className={`px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-3 transition-colors ${
@@ -864,9 +845,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 1. Header Performance Stats Cards */}
+      
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-        {/* Card 1: 初始资金 */}
+        
         <div
           className={`p-3 rounded-lg border flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -882,7 +863,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           <div className="text-[10px] text-[#787b86] mt-0.5">基准初始本金</div>
         </div>
 
-        {/* Card 2: 当前净值 */}
+        
         <div
           className={`p-3 rounded-lg border flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -909,7 +890,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 3: 累计盈亏 */}
+        
         <div
           className={`p-3 rounded-lg border flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -939,7 +920,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 4: 累计 R 倍数 */}
+        
         <div
           className={`p-3 rounded-lg border flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -961,7 +942,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 5: 历史峰值资金 */}
+        
         <div
           className={`p-3 rounded-lg border flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -977,7 +958,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           <div className="text-[10px] text-[#787b86] mt-0.5">高水位基线</div>
         </div>
 
-        {/* Card 6: 最大回撤 */}
+        
         <div
           className={`p-3 rounded-lg border flex flex-col justify-between transition-colors ${
             isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -996,13 +977,13 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 2. Cumulative R & Equity Curve Chart Panel */}
+      
       <div
         className={`p-4 rounded-lg border flex flex-col transition-colors ${
           isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
         }`}
       >
-        {/* Chart Header Toolbar */}
+        
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#2a2e39]/50">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#089981]" />
@@ -1074,7 +1055,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Legend for Dual R Curve */}
+        
         {(chartMode === 'dual_r' || chartMode === 'both') && (
           <div className="flex items-center gap-4 px-1 pt-2 text-[11px] font-mono">
             <div className="flex items-center gap-1.5">
@@ -1088,7 +1069,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         )}
 
-        {/* SVG Chart Canvas */}
+        
         <div className="relative mt-3 w-full overflow-hidden select-none">
           {chronologicalTrades.length === 0 ? (
             <div className="h-64 flex flex-col items-center justify-center text-xs text-[#787b86] gap-2">
@@ -1107,20 +1088,20 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                 onMouseLeave={handleSvgMouseLeave}
               >
                 <defs>
-                  {/* R Area Fill Gradient */}
+                  
                   <linearGradient id="rAreaGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#089981" stopOpacity="0.35" />
                     <stop offset="100%" stopColor="#089981" stopOpacity="0.02" />
                   </linearGradient>
 
-                  {/* Equity Area Fill Gradient */}
+                  
                   <linearGradient id="eqAreaGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#2962ff" stopOpacity="0.30" />
                     <stop offset="100%" stopColor="#2962ff" stopOpacity="0.02" />
                   </linearGradient>
                 </defs>
 
-                {/* Horizontal Grid & Labels */}
+                
                 {chartMode !== 'equity' &&
                   rGridLines.map((rVal) => {
                     const y = getY_R(rVal);
@@ -1177,7 +1158,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                     );
                   })}
 
-                {/* X-axis tick labels */}
+                
                 {curvePoints.map((pt, idx) => {
                   const shouldShow =
                     idx === 0 ||
@@ -1206,7 +1187,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   );
                 })}
 
-                {/* Area Shading Under Curves */}
+                
                 {(chartMode === 'actual_r' || chartMode === 'r') && rAreaD && (
                   <path d={rAreaD} fill="url(#rAreaGrad)" />
                 )}
@@ -1214,7 +1195,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   <path d={eqAreaD} fill="url(#eqAreaGrad)" />
                 )}
 
-                {/* Main Lines */}
+                
                 {(chartMode === 'actual_r' || chartMode === 'r' || chartMode === 'dual_r' || chartMode === 'both') && rPathD && (
                   <path
                     d={rPathD}
@@ -1248,7 +1229,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   />
                 )}
 
-                {/* Data Points Markers */}
+                
                 {curvePoints.map((pt, idx) => {
                   const x = getX(idx);
                   const isHovered = hoveredIndex === idx;
@@ -1297,7 +1278,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   );
                 })}
 
-                {/* Crosshair indicator on hover */}
+                
                 {hoveredIndex !== null && (
                   <g>
                     <line
@@ -1314,7 +1295,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                 )}
               </svg>
 
-              {/* Floating Hover Tooltip */}
+              
               {activePoint && (
                 <div
                   className={`absolute top-2 right-2 pointer-events-none p-2.5 rounded-lg border shadow-xl text-[11px] backdrop-blur-md z-10 min-w-[220px] ${
@@ -1440,7 +1421,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 3. Dual Ledger Comparison Section (双账本对照看板：实际执行 vs 挂机不动) */}
+      
       <div
         className={`p-4 rounded-lg border flex flex-col transition-colors ${
           isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -1468,9 +1449,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* 3-Column Comparative Board: Actual vs Set & Forget vs Delta */}
+        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
-          {/* Column 1: 实际执行账本 */}
+          
           <div
             className={`p-3.5 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -1516,7 +1497,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Column 2: 挂机不动账本 */}
+          
           <div
             className={`p-3.5 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -1562,7 +1543,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Column 3: 管理干预损益差值 (Delta) */}
+          
           <div
             className={`p-3.5 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -1621,7 +1602,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* 智能诊断结论 (Actionable Diagnostic Summary) */}
+        
         <div
           className={`mt-4 p-4 rounded-lg border flex items-start gap-3 ${
             dualLedgerStats.diagnosticType === 'warning'
@@ -1662,7 +1643,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 4. Setup Attribution Matrix (形态收益归因矩阵) */}
+      
       <div
         className={`p-4 rounded-lg border flex flex-col transition-colors ${
           isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -1878,7 +1859,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 5. Intervention Analysis (交易干预损益评估) */}
+      
       <div
         className={`p-4 rounded-lg border flex flex-col transition-colors ${
           isDark ? 'bg-[#131722] border-[#2a2e39]' : 'bg-white border-slate-200 shadow-sm'
@@ -1904,9 +1885,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Comparative Metric Cards */}
+        
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
-          {/* Card A: 计划内出场 (Strict Execution) */}
+          
           <div
             className={`p-3.5 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -1970,7 +1951,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Card B: 手动提前干预 (Manual Intervention) */}
+          
           <div
             className={`p-3.5 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -2039,7 +2020,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Actionable Diagnostic Insight Callout */}
+        
         <div
           className={`mt-4 p-3.5 rounded-lg border flex items-start gap-3 ${
             chronologicalTrades.length === 0
@@ -2140,7 +2121,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 6. Entry Quality & MAE/MFE Insights (入场质量与过山车诊断) */}
+      
       <div
         data-testid="mae-mfe-insights-section"
         className={`p-4 rounded-lg border flex flex-col transition-colors ${
@@ -2167,9 +2148,9 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* 5 Diagnostic KPI Cards */}
+        
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-3">
-          {/* Card 1: Average MFE */}
+          
           <div
             className={`p-3 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -2190,7 +2171,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Card 2: Average MAE */}
+          
           <div
             className={`p-3 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -2211,7 +2192,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Card 3: Rollercoaster Rate */}
+          
           <div
             className={`p-3 rounded-lg border flex flex-col justify-between ${
               maeMfeAnalysis.rollercoasterRate > 15
@@ -2247,7 +2228,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Card 4: Near-Death Rate */}
+          
           <div
             className={`p-3 rounded-lg border flex flex-col justify-between ${
               isDark ? 'bg-[#000000]/40 border-[#2a2e39]' : 'bg-slate-50 border-slate-200'
@@ -2271,7 +2252,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
             </div>
           </div>
 
-          {/* Card 5: Trade Patience / Avg Bars Watched */}
+          
           <div
             className={`p-3 rounded-lg border flex flex-col justify-between ${
               patienceAnalysis.count > 0 && patienceAnalysis.avgBars < 10
@@ -2328,7 +2309,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </div>
         </div>
 
-        {/* Diagnosis & Actionable Takeaways */}
+        
         <div
           data-testid="mae-mfe-diagnostic-box"
           className={`mt-4 p-3 rounded-lg border text-[11px] leading-relaxed ${

@@ -211,7 +211,6 @@ export function savePersistedCounter(counter: number): void {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(TRADE_COUNTER_STORAGE_KEY, String(counter));
   } catch {
-    // Ignore storage quota or private browsing errors
   }
 }
 
@@ -330,7 +329,7 @@ let pendingStateToPersist: TradingState | null = null;
 export function savePersistedStateDirect(state: TradingState): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
-    // Keep snapshots on the most recent 30 trades to avoid localStorage quota issues while preserving all trade records
+
     const compactHistory = state.tradeHistory.map((t, idx) =>
       idx < 30 ? t : { ...t, barsSnapshot: undefined }
     );
@@ -349,13 +348,12 @@ export function savePersistedStateDirect(state: TradingState): void {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPayload(compactHistory)));
     } catch {
-      // Fallback under strict storage quota: strip snapshots completely before truncating
+
       const ultraSlim = state.tradeHistory.map((t) => ({ ...t, barsSnapshot: undefined }));
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPayload(ultraSlim)));
     }
     savePersistedCounter(state.tradeCounter);
   } catch {
-    // Ignore storage quota or private browsing errors
   }
 }
 
@@ -654,7 +652,6 @@ class TradingStore {
         payload.svg_content = svg;
       }
     } catch {
-      // Ignore SVG generation failure in offline or non-standard environments
     }
 
     persistTrade(payload)
@@ -698,7 +695,6 @@ class TradingStore {
         const serverIds = new Set(serverTradesList.map((t) => t.id));
         const localTradesMap = new Map(this.state.tradeHistory.map((t) => [t.id, t]));
 
-        // Server is the single source of truth; only retain local barsSnapshot cache if server omitted heavy payload
         const mergedServerTrades: ClosedTradeItem[] = serverTradesList.map((st) => {
           const local = localTradesMap.get(st.id);
           if (!local) return st;
@@ -711,8 +707,6 @@ class TradingStore {
           };
         });
 
-        // Only keep local-only trades that are actively pending sync (created in-flight or failed offline upload).
-        // Never resurrect stale localStorage trades that were deleted or reset on the server.
         const localOnlyTrades = this.state.tradeHistory.filter(
           (t) => !serverIds.has(t.id) && (this.pendingSyncTradeIds.has(t.id) || t.pendingSync === true)
         );
@@ -752,15 +746,12 @@ class TradingStore {
         });
         savePersistedState(this.state, true);
 
-        // Retry any genuinely pending local-only trades
         if (localOnlyTrades.length > 0) {
           localOnlyTrades.forEach((tr) => this.syncTradeToBackend(tr));
         }
 
-        // Resolve any historical intervened trades whose Set & Forget outcome is not yet persisted
         void this.resolvePendingSetAndForgetTrades();
       } catch {
-        // Silently ignore when backend /api/trades is offline
       }
     };
 
@@ -801,7 +792,6 @@ class TradingStore {
           risk_percentage: this.state.riskPercentage,
         }),
       }).catch(() => {
-        // Ignore offline/unit-test environments
       });
     }
   };
@@ -944,7 +934,6 @@ class TradingStore {
           }
         }
       } catch {
-        // ignore
       }
     }
 
@@ -1073,7 +1062,6 @@ class TradingStore {
       const order = state.orders.find((o) => o.id === orderId);
       if (!order) return state;
 
-      // 以损定仓且固定结构位：拖动入场价时，止损（SL）与止盈（TP）均严格保持原价不动，仅更新仓位与盈亏比
       const newSL = order.stopLossPrice;
       const newTP = order.takeProfitPrice;
       const roundedPrice = clampOrderEntryPrice(
@@ -1093,7 +1081,6 @@ class TradingStore {
         }
       }
 
-      // Automatically determine stop vs limit order based on current market price
       const hasLiveMarketPrice =
         currentMarketPrice !== undefined &&
         Number.isFinite(currentMarketPrice) &&
@@ -1145,7 +1132,6 @@ class TradingStore {
 
       const newSide: 'buy' | 'sell' = order.side === 'buy' ? 'sell' : 'buy';
 
-      // Invert Stop Loss and Take Profit across order.price symmetrically
       const currentSL = order.stopLossPrice;
       const currentTP = order.takeProfitPrice;
       let newSL: number | undefined;
@@ -1167,7 +1153,6 @@ class TradingStore {
         );
       }
 
-      // Automatically determine stop vs limit order based on current market price
       const marketPrice = order.currentMarketPrice ?? order.price;
       let newType = order.type;
       if (newSide === 'buy') {
@@ -1245,18 +1230,17 @@ class TradingStore {
           ? roundToSymbolTick(stopLossPrice, order.symbol)
           : order.stopLossPrice;
 
-      // Enable Auto-Flip Direction when dragging across Entry
       if (order.side === 'buy') {
         const safeRR = effectiveRR > 0 ? effectiveRR : 2.0;
         if (typeof takeProfitPrice === 'number' && takeProfitPrice < order.price) {
-          // Auto-flip to 'sell'!
+
           newSide = 'sell';
           newTP = roundToSymbolTick(takeProfitPrice, order.symbol);
           const dist = Math.abs(order.price - newTP) / safeRR;
           newSL = roundToSymbolTick(order.price + (dist > 0 ? dist : 50 * tick), order.symbol);
           newTargetRR = safeRR;
         } else if (typeof stopLossPrice === 'number' && stopLossPrice > order.price) {
-          // Auto-flip to 'sell'!
+
           newSide = 'sell';
           newSL = roundToSymbolTick(stopLossPrice, order.symbol);
           const dist = Math.abs(newSL - order.price) * safeRR;
@@ -1264,17 +1248,17 @@ class TradingStore {
           newTargetRR = safeRR;
         }
       } else {
-        // order.side === 'sell'
+
         const safeRR = effectiveRR > 0 ? effectiveRR : 2.0;
         if (typeof takeProfitPrice === 'number' && takeProfitPrice > order.price) {
-          // Auto-flip to 'buy'!
+
           newSide = 'buy';
           newTP = roundToSymbolTick(takeProfitPrice, order.symbol);
           const dist = Math.abs(newTP - order.price) / safeRR;
           newSL = roundToSymbolTick(order.price - (dist > 0 ? dist : 50 * tick), order.symbol);
           newTargetRR = safeRR;
         } else if (typeof stopLossPrice === 'number' && stopLossPrice < order.price) {
-          // Auto-flip to 'buy'!
+
           newSide = 'buy';
           newSL = roundToSymbolTick(stopLossPrice, order.symbol);
           const dist = Math.abs(order.price - newSL) * safeRR;
@@ -1283,9 +1267,8 @@ class TradingStore {
         }
       }
 
-      // If no side flip occurred, perform standard adjustments
       if (newSide === order.side) {
-        // Prevent setting TP/SL exactly equal to entry price
+
         if (newTP !== undefined && newTP === order.price) {
           newTP = roundToSymbolTick(newSide === 'buy' ? order.price + tick : order.price - tick, order.symbol);
         }
@@ -1293,7 +1276,6 @@ class TradingStore {
           newSL = roundToSymbolTick(newSide === 'buy' ? order.price - tick : order.price + tick, order.symbol);
         }
 
-        // If user drags TP: update targetRR
         if (typeof takeProfitPrice === 'number' && newSL !== undefined) {
           const stopDist = Math.abs(order.price - newSL);
           const rewardDist = Math.abs(newTP! - order.price);
@@ -1306,7 +1288,7 @@ class TradingStore {
           order.takeProfitPrice !== undefined &&
           newSL !== undefined
         ) {
-          // 关掉止盈跟随止损移动：TP 严格保持原价不变，更新 targetRR 为当前最新盈亏比
+
           const stopDist = Math.abs(order.price - newSL);
           const rewardDist = Math.abs(order.takeProfitPrice - order.price);
           if (stopDist > 0) {
@@ -1315,7 +1297,6 @@ class TradingStore {
         }
       }
 
-      // Automatically determine stop vs limit order based on current market price
       const marketPrice =
         typeof currentMarketPrice === 'number' && Number.isFinite(currentMarketPrice)
           ? currentMarketPrice
@@ -1523,7 +1504,6 @@ class TradingStore {
           }
         }
       } catch {
-        // ignore
       }
     }
     if (!resolvedStartBar && resolvedExitBar && effectiveBars.length > 0) {
@@ -1541,7 +1521,6 @@ class TradingStore {
     };
     const mergedEvents = [...(pos.events ?? []), exitEvent];
 
-    // Calculate risk metrics using intended entry price and initial hard SL so entry slippage and moving SL never distort R-multiples
     const initialSLForRisk = pos.initialStopLossPrice ?? pos.stopLossPrice;
     const riskEntryPrice = pos.intendedEntryPrice ?? pos.entryPrice;
     const riskDistance = initialSLForRisk ? Math.abs(riskEntryPrice - initialSLForRisk) : 0;
@@ -1595,7 +1574,6 @@ class TradingStore {
         replayTimeframe = rs.resolution || undefined;
       }
     } catch {
-      // ignore
     }
 
     const sfEvalBars = replayAllBars.length > 0 ? replayAllBars : maeMfeBars;
@@ -1968,8 +1946,7 @@ class TradingStore {
       const updatedHistory = state.tradeHistory.map((t) => {
         if (t.id === tradeId) {
           const newPattern = tags.length > 0 ? tags.join(' + ') : t.pattern;
-          // Record earlyExitCategory without freezing hardcoded setAndForgetR / hypotheticalNetR
-          // so calculateSetAndForgetR always checks real bar hits (initSL/initTP) FIRST.
+
           updatedTrade = {
             ...t,
             tags,
@@ -1995,7 +1972,7 @@ class TradingStore {
         pattern: updatedTrade.pattern,
         early_exit_category: updatedTrade.earlyExitCategory,
       }).catch(() => {
-        // Fallback to full upsert if trade was not yet persisted on backend
+
         if (updatedTrade) {
           this.syncTradeToBackend(updatedTrade);
         }
@@ -2048,7 +2025,6 @@ class TradingStore {
         window.localStorage.setItem('tv_kline_replay_last_reset', String(now));
       }
     } catch {
-      // ignore
     }
     const wasOpen = this.state.isDrawerOpen;
     const targetBalance =
@@ -2099,7 +2075,6 @@ class TradingStore {
         hypothetical_net_r: sfResult.setAndForgetR,
         intervention_net_r: sfResult.interventionDeltaR,
       }).catch(() => {
-        // Ignore if backend is offline or trade not yet persisted
       });
     }
   };
@@ -2126,7 +2101,7 @@ class TradingStore {
 
     this.resolvingSetAndForgetIds.add(trade.id);
     try {
-      // 1. Check replayStore.allBars first (read-only; never alter currentIndex or chart state)
+
       try {
         const rs = replayStore?.getState?.();
         if (rs && rs.allBars && rs.allBars.length > 0) {
@@ -2140,10 +2115,8 @@ class TradingStore {
           }
         }
       } catch {
-        // ignore replayStore access errors
       }
 
-      // 2. Fetch forward K-lines from /api/klines without altering replayStore
       const tf = trade.timeframe || '5m';
       const closeSec = Math.floor(toMsTimestamp(trade.closeTime || trade.openTime) / 1000);
       if (typeof fetchKlines !== 'function') return;
@@ -2177,7 +2150,6 @@ class TradingStore {
         this.unresolvableSetAndForgetIds.add(trade.id);
       }
     } catch {
-      // Ignore network/offline errors gracefully
     } finally {
       this.resolvingSetAndForgetIds.delete(trade.id);
     }
@@ -2226,7 +2198,6 @@ class TradingStore {
     });
 
     apiIncrementTradeExportCount(tradeId).catch(() => {
-      // silent failure does not block UI interaction
     });
 
     return newCount;

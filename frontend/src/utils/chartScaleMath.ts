@@ -40,10 +40,6 @@ export interface ZoomLogicalRangeResult {
   spacing: number;
 }
 
-/**
- * Converts a timestamp (integer or fractional sub-bar) to a continuous logical bar index.
- * Linearly interpolates between adjacent bars and extrapolates linearly past the first/last bar.
- */
 export function timeToLogicalIndex(bars: ReadonlyArray<TimeBarLike>, time: number): number | null {
   if (!bars || bars.length === 0 || !Number.isFinite(time)) {
     return null;
@@ -83,10 +79,6 @@ export function timeToLogicalIndex(bars: ReadonlyArray<TimeBarLike>, time: numbe
   return idx + frac;
 }
 
-/**
- * Converts a continuous logical bar index back to a timestamp.
- * Exact inverse of `timeToLogicalIndex`.
- */
 export function logicalIndexToTime(bars: ReadonlyArray<TimeBarLike>, logical: number): number | null {
   if (!bars || bars.length === 0 || !Number.isFinite(logical)) {
     return null;
@@ -114,10 +106,6 @@ export function logicalIndexToTime(bars: ReadonlyArray<TimeBarLike>, logical: nu
   return t0 + (t1 - t0) * frac;
 }
 
-/**
- * Converts a possibly-fractional logical bar index into an X pixel coordinate
- * by querying only integer bar indices (avoiding Lightweight Charts' `0` return for non-integers).
- */
 export function interpolateLogicalCoordinate(
   logical: number,
   getIntCoord: (index: number) => number | null,
@@ -156,10 +144,6 @@ export function interpolateLogicalCoordinate(
   return null;
 }
 
-/**
- * Refines an integer logical index returned by Lightweight Charts `coordinateToLogical`
- * to a continuous sub-bar float logical index using adjacent integer bar coordinates.
- */
 export function refineIntegerLogicalIndex(
   rawLogical: number,
   coordinate: number,
@@ -191,9 +175,6 @@ export function refineIntegerLogicalIndex(
   return rawLogical;
 }
 
-/**
- * Returns the initial visible logical range `{ from, to }` for a dataset of length `totalBars`.
- */
 export function computeInitialVisibleRange(totalBars: number): LogicalRange {
   return {
     from: Math.max(0, totalBars - 100),
@@ -201,10 +182,6 @@ export function computeInitialVisibleRange(totalBars: number): LogicalRange {
   };
 }
 
-/**
- * Computes initial vertical scale metrics (`pricePerBar`, `initialSpan`, `initialMid`)
- * aligned strictly to the actual initial visible range `{ from, to }`.
- */
 export function computeInitialScaleMetrics(
   bars: ReadonlyArray<PriceBarLike>,
   chartWidth: number,
@@ -274,10 +251,6 @@ export function computeInitialScaleMetrics(
   };
 }
 
-/**
- * Computes a new `{ from, to }` visible logical range anchored around `anchorX`
- * using Lightweight Charts' inclusive `RangeImpl` count (`to - from + 1 = width / barSpacing`).
- */
 export function computeZoomedLogicalRange(params: ZoomLogicalRangeParams): ZoomLogicalRangeResult | null {
   const {
     from,
@@ -329,7 +302,6 @@ export function computeZoomedLogicalRange(params: ZoomLogicalRangeParams): ZoomL
       : chartWidth * 0.5;
   const anchorRatio = clampedAnchorX / chartWidth;
 
-  // Logical edges of [0, chartWidth] are [from - 0.5, to + 0.5]
   const anchorLogical = from - 0.5 + anchorRatio * oldVisibleBars;
   const newLeftEdge = anchorLogical - anchorRatio * newVisibleBars;
   const newFrom = newLeftEdge + 0.5;
@@ -348,10 +320,6 @@ export function computeZoomedLogicalRange(params: ZoomLogicalRangeParams): ZoomL
   };
 }
 
-/**
- * Computes the updated vertical center price so `anchorPrice` stays pinned at its screen Y
- * pixel when proportional 2D zoom scales the visible price span by `newVisibleBars / oldVisibleBars`.
- */
 export function computeZoomAnchoredMidPrice(params: {
   oldMid: number;
   oldVisibleBars: number;
@@ -373,10 +341,6 @@ export function computeZoomAnchoredMidPrice(params: {
   return anchorPrice - (anchorPrice - oldMid) * zoomRatio;
 }
 
-/**
- * Computes the visible logical range `{ from, to }` to clearly frame an exit bar
- * (plus entry-to-exit context when <= 180 bars apart) after fast-forwarding.
- */
 export function computeExitFocusRange(params: {
   entryIdx: number;
   exitIdx: number;

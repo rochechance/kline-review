@@ -148,7 +148,7 @@ export function isStaticMode(): boolean {
 
 const getApiBase = (override?: string): string => {
   if (override !== undefined) return override;
-  // If Vite env VITE_API_BASE_URL is provided, use it, otherwise default to empty string (relative)
+
   return (import.meta.env?.VITE_API_BASE_URL as string) || '';
 };
 
